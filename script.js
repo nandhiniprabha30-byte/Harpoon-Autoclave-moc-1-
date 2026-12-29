@@ -1016,6 +1016,127 @@
     ctx.restore();
   }
 
+  function drawAutoclave() {
+    const ax = tether.anchorX;
+    const ay = tether.anchorY;
+    const ratio = Math.max(0, Math.min(1, pressure / 100));
+    const ready = ratio >= 1;
+    const jitter = ready ? Math.sin(elapsed * 42) * 1.4 : 0;
+
+    ctx.save();
+    ctx.translate(ax + jitter, ay - 36);
+
+    // Side steam pipes & venting valves
+    ctx.strokeStyle = "#b57c3c";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(-30, 8);
+    ctx.lineTo(-48, 8);
+    ctx.lineTo(-48, -10);
+    ctx.moveTo(30, 8);
+    ctx.lineTo(48, 8);
+    ctx.lineTo(48, -10);
+    ctx.stroke();
+
+    // Spinning valve wheels
+    for (const vx of [-48, 48]) {
+      ctx.save();
+      ctx.translate(vx, -12);
+      ctx.rotate(elapsed * (0.6 + ratio * 4));
+      ctx.strokeStyle = ready ? "#fff099" : "#f2cf7e";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.lineTo(8, 0);
+      ctx.moveTo(0, -8);
+      ctx.lineTo(0, 8);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Live steam puffs rising from valves when pressure builds
+    if (ratio > 0.35) {
+      const puffAlpha = 0.14 + ratio * 0.25;
+      ctx.fillStyle = ready
+        ? `rgba(255, 240, 170, ${puffAlpha})`
+        : `rgba(220, 245, 255, ${puffAlpha * 0.7})`;
+      for (const vx of [-48, 48]) {
+        const lift = (elapsed * 34 + (vx > 0 ? 12 : 0)) % 28;
+        ctx.beginPath();
+        ctx.arc(vx + Math.sin(elapsed * 5 + vx) * 3, -22 - lift, 4 + lift * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Main brass boiler / sterilization chamber body
+    const bodyGrad = ctx.createLinearGradient(-32, -26, 32, 32);
+    bodyGrad.addColorStop(0, "#7d591e");
+    bodyGrad.addColorStop(0.5, "#d4a44a");
+    bodyGrad.addColorStop(1, "#4d3410");
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = ready ? "#fff099" : "#f2cf7e";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-30, -24, 60, 56, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sterilization chamber glass viewport
+    ctx.fillStyle = "#081b29";
+    ctx.beginPath();
+    ctx.roundRect(-18, -14, 36, 30, 8);
+    ctx.fill();
+
+    // Chamber fill level & glow connected to pressure
+    const fillH = Math.max(2, Math.floor(26 * ratio));
+    const chamberColor = ready ? "#fff099" : ratio > 0.65 ? "#ff9f43" : "#3fe0d0";
+    ctx.fillStyle = chamberColor;
+    ctx.globalAlpha = 0.78;
+    ctx.beginPath();
+    ctx.roundRect(-16, 14 - fillH, 32, fillH, 5);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    ctx.strokeStyle = "#f2cf7e";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-18, -14, 36, 30, 8);
+    ctx.stroke();
+
+    // Analog pressure gauge mounted above boiler
+    ctx.save();
+    ctx.translate(0, -34);
+    ctx.fillStyle = "#162433";
+    ctx.strokeStyle = ready ? "#fff099" : "#f2cf7e";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Gauge arc ticks
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, Math.PI * 0.75, Math.PI * 2.25);
+    ctx.stroke();
+
+    // Rotating gauge needle tied directly to pressure (0..100%)
+    const needleAng = Math.PI * 0.75 + ratio * (Math.PI * 1.5);
+    ctx.strokeStyle = ready ? "#fff099" : "#ff5b5b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(needleAng) * 10, Math.sin(needleAng) * 10);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
   function drawTether() {
     // Autoclave winch anchor hub on central dock
     ctx.save();
@@ -1076,6 +1197,7 @@
     }
 
     for (const e of entities) drawEntity(e);
+    drawAutoclave();
     drawTether();
     drawHarpoon();
     drawRig();
