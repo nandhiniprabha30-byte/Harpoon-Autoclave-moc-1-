@@ -169,6 +169,9 @@
   let trayRespawnTimer = 1.2;
   let carryingTray = false;
   let sterilization = { active: false, progress: 0, duration: 4.5, bonus: 300, tethered: false };
+  const SHADOW_DELAY = 3.0;
+  let pathHistory = [];
+  let shadowPos = null;
 
   function spawnSealedTray() {
     if (sealedTrays.length > 0 || carryingTray) return;
@@ -228,6 +231,8 @@
     carryingTray = false;
     sterilization = { active: false, progress: 0, duration: 4.5, bonus: 300, tethered: false };
     trayRespawnTimer = 0.8;
+    pathHistory = [];
+    shadowPos = null;
     updateHUD();
   }
 
@@ -586,6 +591,22 @@
         }
       }
       rig.x = Math.max(54, Math.min(W - 54, rig.x));
+    }
+
+    // Trailing shadow hazard (retraces player path with 3.0s delay)
+    pathHistory.push({ t: elapsed, x: rig.x, y: rig.y });
+    const targetTime = elapsed - SHADOW_DELAY;
+    while (pathHistory.length > 2 && pathHistory[1].t <= targetTime) {
+      pathHistory.shift();
+    }
+    if (elapsed >= SHADOW_DELAY && pathHistory.length > 0) {
+      const s = pathHistory[0];
+      shadowPos = { x: s.x, y: s.y };
+      if (Math.hypot(rig.x - shadowPos.x, rig.y - shadowPos.y) < 34) {
+        damageRig();
+      }
+    } else {
+      shadowPos = null;
     }
 
     // Aim toward mouse
@@ -1382,6 +1403,49 @@
     ctx.restore();
   }
 
+  function drawShadowHazard() {
+    if (!shadowPos) return;
+    ctx.save();
+    // Subtle spectral ribbon along upcoming delayed path
+    if (pathHistory.length > 1) {
+      ctx.strokeStyle = "rgba(186, 85, 255, 0.25)";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      const step = Math.max(1, Math.floor(pathHistory.length / 24));
+      for (let i = 0; i < pathHistory.length; i += step) {
+        const pt = pathHistory[i];
+        if (i === 0) ctx.moveTo(pt.x, pt.y - 6);
+        else ctx.lineTo(pt.x, pt.y - 6);
+      }
+      ctx.stroke();
+    }
+
+    // Shadow rig silhouette
+    ctx.translate(shadowPos.x, shadowPos.y);
+    const pulse = 0.65 + Math.sin(elapsed * 8) * 0.2;
+    const glow = ctx.createRadialGradient(0, -4, 4, 0, -4, 40);
+    glow.addColorStop(0, `rgba(186, 85, 255, ${pulse * 0.6})`);
+    glow.addColorStop(1, "rgba(186, 85, 255, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, -4, 40, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = `rgba(38, 12, 56, ${pulse + 0.15})`;
+    ctx.strokeStyle = "#d966ff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-28, -8, 56, 26, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#ff4d94";
+    ctx.beginPath();
+    ctx.arc(0, 4, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function draw() {
     ctx.save();
     if (shakeTime > 0) {
@@ -1421,6 +1485,7 @@
     drawAutoclave();
     drawTether();
     drawHarpoon();
+    drawShadowHazard();
     drawRig();
 
     // Particles
