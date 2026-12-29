@@ -18,9 +18,9 @@
   const levelCards = document.querySelectorAll(".level-card");
 
   const LEVELS = [
-    { name: "Cloudbank Reef", speedMult: 0.8, spawnMult: 1.2, mineMult: 1.55, startDepth: 120, guided: true },
-    { name: "Brass Gale", speedMult: 1.0, spawnMult: 1.0, mineMult: 1.0, startDepth: 260, guided: false },
-    { name: "Leviathan Abyss", speedMult: 1.25, spawnMult: 0.82, mineMult: 0.76, startDepth: 480, guided: false },
+    { name: "Cloudbank Reef", speedMult: 0.8, spawnMult: 1.2, mineMult: 1.55, startDepth: 120, guided: true, trayTarget: 1 },
+    { name: "Brass Gale", speedMult: 1.0, spawnMult: 1.0, mineMult: 1.0, startDepth: 260, guided: false, trayTarget: 2 },
+    { name: "Leviathan Abyss", speedMult: 1.25, spawnMult: 0.82, mineMult: 0.76, startDepth: 480, guided: false, trayTarget: 3 },
   ];
   let selectedLevel = 0;
 
@@ -199,19 +199,22 @@
   let shadowPos = null;
   let lastFailureReason = "HULL BREACHED";
   let level1Completed = false;
+  let traysSterilized = 0;
 
   function spawnSealedTray() {
-    if (sealedTrays.length > 0 || carryingTray) return;
     const activePlats = getPlatforms();
     const outer = activePlats.filter((p) => Math.abs(p.x + p.w / 2 - W / 2) > 120);
-    const dock = outer.length > 0
-      ? outer[Math.floor(Math.random() * outer.length)]
-      : activePlats[0];
-    sealedTrays.push({
-      x: dock.x + dock.w / 2,
-      y: dock.y - 12,
-      phase: Math.random() * Math.PI * 2,
-    });
+    const pool = outer.length > 0 ? outer : activePlats;
+    const needed = Math.max(1, (LEVELS[selectedLevel]?.trayTarget || 1) - traysSterilized - (carryingTray ? 1 : 0) - (sterilization.active ? 1 : 0));
+    const maxOnDock = Math.min(selectedLevel === 1 ? 2 : 1, needed);
+    while (sealedTrays.length < maxOnDock) {
+      const dock = pool[(sealedTrays.length + traysSterilized) % pool.length];
+      sealedTrays.push({
+        x: dock.x + dock.w / 2,
+        y: dock.y - 12,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
   }
 
   function initBubbles() {
@@ -266,6 +269,7 @@
     shadowPos = null;
     lastFailureReason = "HULL BREACHED";
     level1Completed = false;
+    traysSterilized = 0;
     updateHUD();
   }
 
@@ -533,6 +537,12 @@
     }
     if (completeScore) completeScore.textContent = Math.floor(score);
     if (completeBest) completeBest.textContent = bestScore;
+    const heading = levelCompleteOverlay ? levelCompleteOverlay.querySelector("h2") : null;
+    if (heading) heading.textContent = `${LEVELS[selectedLevel].name.toUpperCase()} CLEARED!`;
+    if (nextLevelBtn) {
+      const nextIdx = Math.min(LEVELS.length - 1, selectedLevel + 1);
+      nextLevelBtn.textContent = `PROCEED TO LEVEL ${nextIdx + 1}`;
+    }
     hud.classList.add("hidden");
     if (levelCompleteOverlay) levelCompleteOverlay.classList.remove("hidden");
   }
@@ -720,8 +730,10 @@
         );
         sterilization.active = false;
         sterilization.progress = 0;
+        traysSterilized += 1;
         updateHUD();
-        if (LEVELS[selectedLevel]?.guided && !level1Completed) {
+        const target = LEVELS[selectedLevel]?.trayTarget || 1;
+        if (traysSterilized >= target && selectedLevel < LEVELS.length - 1) {
           level1Completed = true;
           showLevelComplete();
         }
@@ -1729,8 +1741,8 @@
 
   if (nextLevelBtn) {
     nextLevelBtn.addEventListener("click", () => {
-      selectedLevel = 1;
-      levelCards.forEach((c) => c.classList.toggle("active", Number(c.dataset.level) === 1));
+      selectedLevel = Math.min(LEVELS.length - 1, selectedLevel + 1);
+      levelCards.forEach((c) => c.classList.toggle("active", Number(c.dataset.level) === selectedLevel));
       startGame();
     });
   }
