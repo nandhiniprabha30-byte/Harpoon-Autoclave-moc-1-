@@ -165,6 +165,7 @@
   let sealedTrays = [];
   let trayRespawnTimer = 1.2;
   let carryingTray = false;
+  let sterilization = { active: false, progress: 0, duration: 4.5, bonus: 300, tethered: false };
 
   function spawnSealedTray() {
     if (sealedTrays.length > 0 || carryingTray) return;
@@ -222,6 +223,7 @@
     floatingTexts = [];
     sealedTrays = [];
     carryingTray = false;
+    sterilization = { active: false, progress: 0, duration: 4.5, bonus: 300, tethered: false };
     trayRespawnTimer = 0.8;
     updateHUD();
   }
@@ -554,7 +556,7 @@
     rig.aimAngle = Math.atan2(dy, dx);
 
     // Sealed trays pickup & delivery to central Autoclave
-    if (sealedTrays.length === 0 && !carryingTray) {
+    if (sealedTrays.length === 0 && !carryingTray && !sterilization.active) {
       trayRespawnTimer -= dt;
       if (trayRespawnTimer <= 0) spawnSealedTray();
     }
@@ -569,22 +571,46 @@
         spawnText(rig.x, rig.y - 54, "TRAY PICKED UP!", "#f2cf7e");
       }
     }
-    if (carryingTray) {
+    if (carryingTray && !sterilization.active) {
       const distAuto = Math.hypot(rig.x - tether.anchorX, (rig.y - 12) - tether.anchorY);
       if (distAuto < 82) {
         carryingTray = false;
-        const bonus = tether.attached ? 450 : 300;
-        score += bonus;
-        pressure = Math.min(100, pressure + 20);
-        trayRespawnTimer = 3.2;
-        playTone(520, 960, 0.22, "sine", 0.1);
-        spawnParticles(tether.anchorX, tether.anchorY - 24, "#3fe0d0", 18, 170);
+        sterilization = {
+          active: true,
+          progress: 0,
+          duration: 4.5,
+          bonus: tether.attached ? 450 : 300,
+          tethered: tether.attached,
+        };
+        playTone(360, 520, 0.16, "triangle", 0.08);
+        spawnParticles(tether.anchorX, tether.anchorY - 24, "#f2cf7e", 12, 120);
+        spawnText(tether.anchorX, tether.anchorY - 82, "HOLD 35-70%!", "#3fe0d0");
+      }
+    }
+
+    // Active sterilization cycle: requires safe pressure band (35%..70%)
+    if (sterilization.active) {
+      const inSafeBand = pressure >= 35 && pressure <= 70;
+      if (inSafeBand) {
+        sterilization.progress += dt / sterilization.duration;
+      } else {
+        sterilization.progress = Math.max(0, sterilization.progress - dt * 0.08);
+      }
+      if (sterilization.progress >= 1) {
+        score += sterilization.bonus;
+        trayRespawnTimer = 2.8;
+        playTone(520, 980, 0.24, "sine", 0.1);
+        spawnParticles(tether.anchorX, tether.anchorY - 24, "#3fe0d0", 20, 180);
         spawnText(
           tether.anchorX,
-          tether.anchorY - 78,
-          tether.attached ? `TETHERED +${bonus}` : `STERILIZED +${bonus}`,
-          tether.attached ? "#3fe0d0" : "#f2cf7e"
+          tether.anchorY - 84,
+          sterilization.tethered
+            ? `STERILIZED +${sterilization.bonus}`
+            : `COMPLETE +${sterilization.bonus}`,
+          "#3fe0d0"
         );
+        sterilization.active = false;
+        sterilization.progress = 0;
         updateHUD();
       }
     }
@@ -1253,6 +1279,25 @@
     ctx.lineTo(Math.cos(needleAng) * 10, Math.sin(needleAng) * 10);
     ctx.stroke();
     ctx.restore();
+
+    // Sterilization cycle progress bar when a tray is inside the chamber
+    if (sterilization.active) {
+      const inSafe = pressure >= 35 && pressure <= 70;
+      const bw = 66;
+      const bh = 7;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+      ctx.beginPath();
+      ctx.roundRect(-bw / 2, -62, bw, bh, 4);
+      ctx.fill();
+      ctx.fillStyle = inSafe ? "#3fe0d0" : "#ff5b5b";
+      ctx.beginPath();
+      ctx.roundRect(-bw / 2 + 1, -61, Math.max(2, (bw - 2) * Math.min(1, sterilization.progress)), bh - 2, 3);
+      ctx.fill();
+      ctx.font = "800 10px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = inSafe ? "#3fe0d0" : "#ff8585";
+      ctx.fillText(inSafe ? "STERILIZING..." : "HOLD 35-70%!", 0, -68);
+    }
 
     ctx.restore();
   }
