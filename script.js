@@ -511,6 +511,8 @@
 
   function endGame() {
     state = "gameover";
+    playTone(220, 62, 0.45, "sawtooth", 0.11);
+    playNoise(0.32, 0.08);
     if (score > bestScore) {
       bestScore = Math.floor(score);
       localStorage.setItem(BEST_KEY, String(bestScore));
@@ -1167,7 +1169,10 @@
 
   function drawRig() {
     ctx.save();
-    ctx.translate(rig.x, rig.y);
+    const bob = rig.onGround ? Math.sin(elapsed * 4) * 1.5 : 0;
+    const tilt = Math.max(-0.12, Math.min(0.12, rig.vx / 2800));
+    ctx.translate(rig.x, rig.y + bob);
+    ctx.rotate(tilt);
 
     if (rig.invuln > 0 && Math.floor(rig.invuln * 14) % 2 === 0) {
       ctx.globalAlpha = 0.45;
