@@ -329,6 +329,34 @@
     spawnParticles(harpoon.x, harpoon.y, "#f2cf7e", 5, 90);
   }
 
+  const valveFeedback = { left: 0, right: 0 };
+
+  function operateValve(side) {
+    if (state !== "playing") return;
+    ensureAudio();
+    const vx = tether.anchorX + (side === "left" ? -48 : 48);
+    const vy = tether.anchorY - 48;
+    if (side === "left") {
+      // Vent valve: release pressure
+      const prev = pressure;
+      pressure = Math.max(0, pressure - 18);
+      valveFeedback.left = 0.45;
+      playNoise(0.2, 0.09);
+      playTone(520, 260, 0.14, "sine", 0.06);
+      spawnParticles(vx, vy, "#c7f2ff", 10, 120);
+      spawnText(vx, vy - 18, prev > 0 ? "VENT -18%" : "EMPTY", "#9fe8ff");
+    } else {
+      // Boost valve: build pressure
+      const prev = pressure;
+      pressure = Math.min(100, pressure + 18);
+      valveFeedback.right = 0.45;
+      playTone(260, 480, 0.14, "triangle", 0.07);
+      spawnParticles(vx, vy, "#ffbe76", 10, 120);
+      spawnText(vx, vy - 18, prev < 100 ? "PRESS +18%" : "MAX!", "#ffcf70");
+    }
+    updateHUD();
+  }
+
   function triggerSteamPulse() {
     if (state !== "playing" || pressure < 100) return;
     ensureAudio();
@@ -416,6 +444,8 @@
     depth += dt * 4.5;
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (rig.invuln > 0) rig.invuln = Math.max(0, rig.invuln - dt);
+    if (valveFeedback.left > 0) valveFeedback.left = Math.max(0, valveFeedback.left - dt);
+    if (valveFeedback.right > 0) valveFeedback.right = Math.max(0, valveFeedback.right - dt);
 
     if (comboTimer > 0) {
       comboTimer -= dt;
@@ -1038,13 +1068,20 @@
     ctx.lineTo(48, -10);
     ctx.stroke();
 
-    // Spinning valve wheels
-    for (const vx of [-48, 48]) {
+    // Spinning interactive valve wheels (V / click left = Vent, B / click right = Boost)
+    for (const side of ["left", "right"]) {
+      const vx = side === "left" ? -48 : 48;
+      const fb = valveFeedback[side];
+      const activeGlow = fb > 0;
+      const scale = 1 + fb * 0.45;
       ctx.save();
       ctx.translate(vx, -12);
-      ctx.rotate(elapsed * (0.6 + ratio * 4));
-      ctx.strokeStyle = ready ? "#fff099" : "#f2cf7e";
-      ctx.lineWidth = 2.5;
+      ctx.scale(scale, scale);
+      ctx.rotate(elapsed * (0.6 + ratio * 4) + fb * 18 * (side === "left" ? -1 : 1));
+      ctx.strokeStyle = activeGlow
+        ? (side === "left" ? "#9fe8ff" : "#ffcf70")
+        : (ready ? "#fff099" : "#f2cf7e");
+      ctx.lineWidth = activeGlow ? 3.5 : 2.5;
       ctx.beginPath();
       ctx.arc(0, 0, 8, 0, Math.PI * 2);
       ctx.stroke();
@@ -1263,6 +1300,10 @@
 
     if (e.code === "Space" && state === "playing") {
       fireHarpoon();
+    } else if (e.code === "KeyV" && state === "playing") {
+      operateValve("left");
+    } else if (e.code === "KeyB" && state === "playing") {
+      operateValve("right");
     } else if (e.code === "KeyT" && state === "playing") {
       tether.attached = !tether.attached;
       if (tether.attached) {
@@ -1299,7 +1340,21 @@
 
   canvas.addEventListener("mousedown", (e) => {
     if (state !== "playing") return;
-    if (e.button === 0) fireHarpoon();
+    if (e.button === 0) {
+      const rect = canvas.getBoundingClientRect();
+      const cx = ((e.clientX - rect.left) / rect.width) * W;
+      const cy = ((e.clientY - rect.top) / rect.height) * H;
+      const vy = tether.anchorY - 48;
+      if (Math.hypot(cx - (tether.anchorX - 48), cy - vy) <= 22) {
+        operateValve("left");
+        return;
+      }
+      if (Math.hypot(cx - (tether.anchorX + 48), cy - vy) <= 22) {
+        operateValve("right");
+        return;
+      }
+      fireHarpoon();
+    }
     if (e.button === 2) triggerSteamPulse();
   });
 
