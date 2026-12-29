@@ -139,6 +139,36 @@
       </div>
     </div>
 
+    <!-- Level Complete Overlay -->
+    <div id="levelCompleteOverlay" class="overlay hidden">
+      <div class="panel title-panel">
+        <div class="rivet r-tl"></div>
+        <div class="rivet r-tr"></div>
+        <div class="rivet r-bl"></div>
+        <div class="rivet r-br"></div>
+        <div class="badge steampunk-badge">STERILIZATION SUCCESS</div>
+        <h2>CLOUDBANK REEF CLEARED!</h2>
+        <div class="stats-row">
+          <div class="stat">
+            <span class="label">SCORE</span>
+            <span id="completeScore" class="stat-val">0</span>
+          </div>
+          <div class="stat">
+            <span class="label">BEST</span>
+            <span id="completeBest" class="stat-val accent">0</span>
+          </div>
+          <div class="stat">
+            <span class="label">NEXT</span>
+            <span class="stat-val" style="font-size:15px">Brass Gale</span>
+          </div>
+        </div>
+        <div class="title-actions">
+          <button id="nextLevelBtn" type="button" class="primary-btn">PROCEED TO LEVEL 2</button>
+          <button id="replayLevelBtn" type="button" class="secondary-btn">REPLAY</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Game Over Overlay -->
     <div id="gameOverOverlay" class="overlay hidden">
       <div class="panel">

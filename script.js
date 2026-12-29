@@ -37,6 +37,11 @@
   const finalScore = document.getElementById("finalScore");
   const bestScoreEl = document.getElementById("bestScore");
   const finalDepth = document.getElementById("finalDepth");
+  const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
+  const completeScore = document.getElementById("completeScore");
+  const completeBest = document.getElementById("completeBest");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const replayLevelBtn = document.getElementById("replayLevelBtn");
 
   const BEST_KEY = "harpoon_autoclave_best_v1";
 
@@ -492,7 +497,20 @@
     state = "playing";
     startOverlay.classList.add("hidden");
     gameOverOverlay.classList.add("hidden");
+    if (levelCompleteOverlay) levelCompleteOverlay.classList.add("hidden");
     hud.classList.remove("hidden");
+  }
+
+  function showLevelComplete() {
+    state = "complete";
+    if (score > bestScore) {
+      bestScore = Math.floor(score);
+      localStorage.setItem(BEST_KEY, String(bestScore));
+    }
+    if (completeScore) completeScore.textContent = Math.floor(score);
+    if (completeBest) completeBest.textContent = bestScore;
+    hud.classList.add("hidden");
+    if (levelCompleteOverlay) levelCompleteOverlay.classList.remove("hidden");
   }
 
   function update(dt) {
@@ -666,7 +684,6 @@
       if (sterilization.progress >= 1) {
         score += sterilization.bonus;
         trayRespawnTimer = 2.8;
-        if (LEVELS[selectedLevel]?.guided) level1Completed = true;
         playTone(520, 980, 0.24, "sine", 0.1);
         spawnParticles(tether.anchorX, tether.anchorY - 24, "#3fe0d0", 20, 180);
         spawnText(
@@ -680,6 +697,10 @@
         sterilization.active = false;
         sterilization.progress = 0;
         updateHUD();
+        if (LEVELS[selectedLevel]?.guided && !level1Completed) {
+          level1Completed = true;
+          showLevelComplete();
+        }
       }
     }
 
@@ -1666,6 +1687,17 @@
     closeInstructionsBtn.addEventListener("click", () => {
       instructionsModal.classList.add("hidden");
     });
+  }
+
+  if (nextLevelBtn) {
+    nextLevelBtn.addEventListener("click", () => {
+      selectedLevel = 1;
+      levelCards.forEach((c) => c.classList.toggle("active", Number(c.dataset.level) === 1));
+      startGame();
+    });
+  }
+  if (replayLevelBtn) {
+    replayLevelBtn.addEventListener("click", startGame);
   }
 
   initBubbles();
