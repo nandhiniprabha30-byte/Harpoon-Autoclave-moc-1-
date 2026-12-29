@@ -125,6 +125,15 @@
     { x: 480, y: H - 246, r: 18, speed: 1.4, teeth: 6 },
   ];
 
+  const tether = {
+    attached: false,
+    anchorX: W / 2,
+    anchorY: H - 255,
+    length: 210,
+    minLen: 70,
+    maxLen: 340,
+  };
+
   const rig = {
     x: W / 2,
     y: GROUND_Y,
@@ -188,6 +197,8 @@
     rig.vy = 0;
     rig.onGround = true;
     rig.invuln = 0;
+    tether.attached = false;
+    tether.length = 210;
 
     harpoon.active = false;
     harpoon.returning = false;
@@ -456,6 +467,31 @@
     } else if (rig.y < 54) {
       rig.y = 54;
       rig.vy = 0;
+    }
+
+    // Controllable winch-tether constraint (T: attach/release, Q: reel in, R: pay out)
+    if (tether.attached) {
+      if (keys.has("KeyQ")) {
+        tether.length = Math.max(tether.minLen, tether.length - 220 * dt);
+      }
+      if (keys.has("KeyR")) {
+        tether.length = Math.min(tether.maxLen, tether.length + 220 * dt);
+      }
+      const tx = rig.x - tether.anchorX;
+      const ty = (rig.y - 12) - tether.anchorY;
+      const dist = Math.hypot(tx, ty);
+      if (dist > tether.length && dist > 0.001) {
+        const nx = tx / dist;
+        const ny = ty / dist;
+        rig.x = tether.anchorX + nx * tether.length;
+        rig.y = tether.anchorY + ny * tether.length + 12;
+        const radialVel = rig.vx * nx + rig.vy * ny;
+        if (radialVel > 0) {
+          rig.vx -= radialVel * nx;
+          rig.vy -= radialVel * ny;
+        }
+      }
+      rig.x = Math.max(54, Math.min(W - 54, rig.x));
     }
 
     // Aim toward mouse
@@ -980,6 +1016,46 @@
     ctx.restore();
   }
 
+  function drawTether() {
+    // Autoclave winch anchor hub on central dock
+    ctx.save();
+    ctx.translate(tether.anchorX, tether.anchorY);
+    ctx.fillStyle = "#5c4117";
+    ctx.strokeStyle = tether.attached ? "#3fe0d0" : "#f2cf7e";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = tether.attached ? "#3fe0d0" : "#f2cf7e";
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (!tether.attached) return;
+
+    const dx = rig.x - tether.anchorX;
+    const dy = (rig.y - 12) - tether.anchorY;
+    const dist = Math.hypot(dx, dy);
+    const taut = dist >= tether.length - 4;
+
+    ctx.save();
+    ctx.strokeStyle = taut ? "#3fe0d0" : "rgba(242, 207, 126, 0.85)";
+    ctx.lineWidth = taut ? 3 : 2;
+    ctx.beginPath();
+    ctx.moveTo(tether.anchorX, tether.anchorY);
+    if (!taut) {
+      const mx = (tether.anchorX + rig.x) / 2;
+      const my = (tether.anchorY + rig.y - 12) / 2 + 18;
+      ctx.quadraticCurveTo(mx, my, rig.x, rig.y - 12);
+    } else {
+      ctx.lineTo(rig.x, rig.y - 12);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function draw() {
     ctx.save();
     if (shakeTime > 0) {
@@ -1000,6 +1076,7 @@
     }
 
     for (const e of entities) drawEntity(e);
+    drawTether();
     drawHarpoon();
     drawRig();
 
@@ -1064,6 +1141,17 @@
 
     if (e.code === "Space" && state === "playing") {
       fireHarpoon();
+    } else if (e.code === "KeyT" && state === "playing") {
+      tether.attached = !tether.attached;
+      if (tether.attached) {
+        const d = Math.hypot(rig.x - tether.anchorX, (rig.y - 12) - tether.anchorY);
+        tether.length = Math.max(tether.minLen, Math.min(tether.maxLen, d));
+        playTone(300, 520, 0.1, "triangle", 0.07);
+        spawnText(rig.x, rig.y - 54, "TETHER LOCKED", "#3fe0d0");
+      } else {
+        playTone(460, 220, 0.1, "triangle", 0.06);
+        spawnText(rig.x, rig.y - 54, "TETHER RELEASED", "#f2cf7e");
+      }
     } else if ((e.code === "KeyE" || e.code === "ShiftLeft" || e.code === "ShiftRight") && state === "playing") {
       triggerSteamPulse();
     } else if (e.code === "Enter" && state === "gameover") {
