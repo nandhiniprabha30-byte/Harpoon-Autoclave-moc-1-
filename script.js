@@ -109,10 +109,28 @@
   const keys = new Set();
   const mouse = { x: W / 2, y: H / 3 };
 
+  const GROUND_Y = H - 68;
+  const GRAVITY = 1280;
+  const JUMP_VEL = -520;
+
+  const platforms = [
+    { x: 110, y: H - 185, w: 190, h: 18 },
+    { x: 385, y: H - 255, w: 190, h: 18 },
+    { x: 660, y: H - 185, w: 190, h: 18 },
+  ];
+
+  const gears = [
+    { x: 96, y: H - 56, r: 26, speed: 0.9, teeth: 8 },
+    { x: 864, y: H - 56, r: 30, speed: -0.7, teeth: 10 },
+    { x: 480, y: H - 246, r: 18, speed: 1.4, teeth: 6 },
+  ];
+
   const rig = {
     x: W / 2,
-    y: H - 68,
+    y: GROUND_Y,
     vx: 0,
+    vy: 0,
+    onGround: true,
     speed: 340,
     aimAngle: -Math.PI / 2,
     radius: 34,
@@ -165,7 +183,10 @@
     elapsed = 0;
 
     rig.x = W / 2;
+    rig.y = GROUND_Y;
     rig.vx = 0;
+    rig.vy = 0;
+    rig.onGround = true;
     rig.invuln = 0;
 
     harpoon.active = false;
@@ -392,12 +413,47 @@
       }
     }
 
-    // Rig movement
+    // Rig horizontal movement
     let move = 0;
     if (keys.has("ArrowLeft") || keys.has("KeyA")) move -= 1;
     if (keys.has("ArrowRight") || keys.has("KeyD")) move += 1;
-    rig.x += move * rig.speed * dt;
+    rig.vx = move * rig.speed;
+    rig.x += rig.vx * dt;
     rig.x = Math.max(54, Math.min(W - 54, rig.x));
+
+    // Jump & gravity with platform + ground collision boundaries
+    const prevBottom = rig.y + 24;
+    if ((keys.has("ArrowUp") || keys.has("KeyW")) && rig.onGround) {
+      rig.vy = JUMP_VEL;
+      rig.onGround = false;
+      playTone(190, 360, 0.12, "triangle", 0.06);
+      spawnParticles(rig.x, rig.y + 20, "#f2cf7e", 6, 80);
+    }
+
+    rig.vy += GRAVITY * dt;
+    rig.y += rig.vy * dt;
+    rig.onGround = false;
+
+    // Platform one-way top collisions
+    const newBottom = rig.y + 24;
+    if (rig.vy >= 0) {
+      for (const p of platforms) {
+        const withinX = rig.x > p.x - 24 && rig.x < p.x + p.w + 24;
+        if (withinX && prevBottom <= p.y + 8 && newBottom >= p.y) {
+          rig.y = p.y - 24;
+          rig.vy = 0;
+          rig.onGround = true;
+          break;
+        }
+      }
+    }
+
+    // Seafloor boundary
+    if (rig.y >= GROUND_Y) {
+      rig.y = GROUND_Y;
+      rig.vy = 0;
+      rig.onGround = true;
+    }
 
     // Aim toward mouse
     const turretX = rig.x;
@@ -573,6 +629,28 @@
     }
     ctx.restore();
 
+    // Distant sky-whale silhouette drifting in background
+    ctx.save();
+    const wx = ((elapsed * 18) % (W + 320)) - 160;
+    const wy = 110 + Math.sin(elapsed * 0.5) * 18;
+    ctx.translate(wx, wy);
+    ctx.fillStyle = "rgba(18, 48, 72, 0.42)";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 74, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-64, 0);
+    ctx.lineTo(-96, -18);
+    ctx.lineTo(-88, 0);
+    ctx.lineTo(-96, 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(63, 224, 208, 0.45)";
+    ctx.beginPath();
+    ctx.arc(46, -4, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
     // Seafloor silhouette
     ctx.fillStyle = "#020b14";
     ctx.beginPath();
@@ -585,6 +663,56 @@
     ctx.lineTo(W, H);
     ctx.closePath();
     ctx.fill();
+
+    // Decorative steampunk machinery (spinning brass gears)
+    for (const g of gears) {
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      ctx.rotate(elapsed * g.speed);
+      ctx.fillStyle = "rgba(125, 89, 30, 0.55)";
+      ctx.strokeStyle = "rgba(242, 207, 126, 0.42)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < g.teeth; i++) {
+        ctx.save();
+        ctx.rotate((i / g.teeth) * Math.PI * 2);
+        ctx.fillRect(-4, -g.r - 5, 8, 8);
+        ctx.restore();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, g.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#061f33";
+      ctx.beginPath();
+      ctx.arc(0, 0, g.r * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Riveted brass platforms
+    for (const p of platforms) {
+      ctx.save();
+      const pGrad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+      pGrad.addColorStop(0, "#d4a44a");
+      pGrad.addColorStop(0.45, "#7d591e");
+      pGrad.addColorStop(1, "#3d2a0d");
+      ctx.fillStyle = pGrad;
+      ctx.strokeStyle = "#f2cf7e";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(p.x, p.y, p.w, p.h, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Corner rivets
+      ctx.fillStyle = "#fff0b3";
+      for (let rx = p.x + 12; rx < p.x + p.w - 8; rx += 38) {
+        ctx.beginPath();
+        ctx.arc(rx, p.y + p.h / 2, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
 
     // Bubbles
     for (const b of bubbles) {
