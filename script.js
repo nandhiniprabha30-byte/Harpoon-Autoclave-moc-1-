@@ -37,11 +37,14 @@
   const finalScore = document.getElementById("finalScore");
   const bestScoreEl = document.getElementById("bestScore");
   const finalDepth = document.getElementById("finalDepth");
+  const gameOverBadge = document.getElementById("gameOverBadge");
+  const gameOverMenuBtn = document.getElementById("gameOverMenuBtn");
   const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
   const completeScore = document.getElementById("completeScore");
   const completeBest = document.getElementById("completeBest");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
   const replayLevelBtn = document.getElementById("replayLevelBtn");
+  const completeMenuBtn = document.getElementById("completeMenuBtn");
 
   const BEST_KEY = "harpoon_autoclave_best_v1";
 
@@ -515,6 +518,7 @@
     finalScore.textContent = Math.floor(score);
     bestScoreEl.textContent = bestScore;
     finalDepth.textContent = `${Math.floor(depth)}m`;
+    if (gameOverBadge) gameOverBadge.textContent = lastFailureReason;
     hud.classList.add("hidden");
     gameOverOverlay.classList.remove("hidden");
   }
@@ -540,8 +544,9 @@
     const heading = levelCompleteOverlay ? levelCompleteOverlay.querySelector("h2") : null;
     if (heading) heading.textContent = `${LEVELS[selectedLevel].name.toUpperCase()} CLEARED!`;
     if (nextLevelBtn) {
-      const nextIdx = Math.min(LEVELS.length - 1, selectedLevel + 1);
-      nextLevelBtn.textContent = `PROCEED TO LEVEL ${nextIdx + 1}`;
+      const hasNext = selectedLevel < LEVELS.length - 1;
+      nextLevelBtn.classList.toggle("hidden", !hasNext);
+      if (hasNext) nextLevelBtn.textContent = `PROCEED TO LEVEL ${selectedLevel + 2}`;
     }
     hud.classList.add("hidden");
     if (levelCompleteOverlay) levelCompleteOverlay.classList.remove("hidden");
@@ -1266,6 +1271,7 @@
     state = "start";
     hud.classList.add("hidden");
     gameOverOverlay.classList.add("hidden");
+    if (levelCompleteOverlay) levelCompleteOverlay.classList.add("hidden");
     startOverlay.classList.remove("hidden");
     if (instructionsModal) instructionsModal.classList.add("hidden");
   }
@@ -1750,6 +1756,12 @@
   }
   if (replayLevelBtn) {
     replayLevelBtn.addEventListener("click", startGame);
+  }
+  if (completeMenuBtn) {
+    completeMenuBtn.addEventListener("click", returnToTitle);
+  }
+  if (gameOverMenuBtn) {
+    gameOverMenuBtn.addEventListener("click", returnToTitle);
   }
 
   initBubbles();
