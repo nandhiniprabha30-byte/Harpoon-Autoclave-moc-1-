@@ -172,6 +172,7 @@
   const SHADOW_DELAY = 3.0;
   let pathHistory = [];
   let shadowPos = null;
+  let lastFailureReason = "HULL BREACHED";
 
   function spawnSealedTray() {
     if (sealedTrays.length > 0 || carryingTray) return;
@@ -233,6 +234,7 @@
     trayRespawnTimer = 0.8;
     pathHistory = [];
     shadowPos = null;
+    lastFailureReason = "HULL BREACHED";
     updateHUD();
   }
 
@@ -450,16 +452,18 @@
     updateHUD();
   }
 
-  function damageRig() {
+  function damageRig(reason = "HULL HIT!", color = "#ff5b5b") {
     if (rig.invuln > 0 || state !== "playing") return;
     hull -= 1;
     combo = 1;
     comboTimer = 0;
     rig.invuln = 1.4;
-    addShake(0.35, 10);
+    lastFailureReason = reason;
+    addShake(0.38, 11);
     playTone(150, 48, 0.32, "square", 0.11);
     playNoise(0.24, 0.1);
-    spawnParticles(rig.x, rig.y - 10, "#ff5b5b", 22, 210);
+    spawnParticles(rig.x, rig.y - 10, color, 24, 220);
+    spawnText(rig.x, rig.y - 62, `${reason} -1 HULL`, color);
     updateHUD();
 
     if (hull <= 0) {
@@ -603,7 +607,7 @@
       const s = pathHistory[0];
       shadowPos = { x: s.x, y: s.y };
       if (Math.hypot(rig.x - shadowPos.x, rig.y - shadowPos.y) < 34) {
-        damageRig();
+        damageRig("SHADOW STRIKE!", "#d966ff");
       }
     } else {
       shadowPos = null;
@@ -780,7 +784,7 @@
           // Collision with rig
           if (Math.hypot(e.x - rig.x, e.y - (rig.y - 4)) < e.r + rig.radius - 4) {
             entities.splice(i, 1);
-            damageRig();
+            damageRig("MINE BLAST!", "#ff5b5b");
           } else if (e.y > H + 40) {
             entities.splice(i, 1);
           }
@@ -1549,6 +1553,8 @@
 
     if (e.code === "Space" && state === "playing") {
       fireHarpoon();
+    } else if (e.code === "KeyR" && state === "gameover") {
+      startGame();
     } else if (e.code === "KeyV" && state === "playing") {
       operateValve("left");
     } else if (e.code === "KeyB" && state === "playing") {
