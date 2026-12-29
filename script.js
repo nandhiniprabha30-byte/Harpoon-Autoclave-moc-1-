@@ -12,6 +12,17 @@
   const startBtn = document.getElementById("startBtn");
   const restartBtn = document.getElementById("restartBtn");
   const muteBtn = document.getElementById("muteBtn");
+  const instructionsBtn = document.getElementById("instructionsBtn");
+  const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
+  const instructionsModal = document.getElementById("instructionsModal");
+  const levelCards = document.querySelectorAll(".level-card");
+
+  const LEVELS = [
+    { name: "Cloudbank Reef", speedMult: 0.85, spawnMult: 1.15, mineMult: 1.25, startDepth: 120 },
+    { name: "Brass Gale", speedMult: 1.0, spawnMult: 1.0, mineMult: 1.0, startDepth: 260 },
+    { name: "Leviathan Abyss", speedMult: 1.25, spawnMult: 0.82, mineMult: 0.76, startDepth: 480 },
+  ];
+  let selectedLevel = 0;
 
   const scoreVal = document.getElementById("scoreVal");
   const comboVal = document.getElementById("comboVal");
@@ -140,10 +151,11 @@
   }
 
   function resetGame() {
+    const lvl = LEVELS[selectedLevel] || LEVELS[0];
     score = 0;
     combo = 1;
     comboTimer = 0;
-    depth = 120;
+    depth = lvl.startDepth;
     hull = maxHull;
     pressure = 0;
     shakeTime = 0;
@@ -231,9 +243,10 @@
       color = "#ff9ff3";
     }
 
+    const lvl = LEVELS[selectedLevel] || LEVELS[0];
     const fromLeft = Math.random() < 0.5;
     const y = 78 + Math.random() * (H * 0.56);
-    const speedScale = 1 + Math.min(1.4, elapsed / 75);
+    const speedScale = (1 + Math.min(1.4, elapsed / 75)) * lvl.speedMult;
     const vx = (fromLeft ? 1 : -1) * (65 + Math.random() * 85) * speedScale;
 
     entities.push({
@@ -254,7 +267,8 @@
   }
 
   function spawnMine() {
-    const speedScale = 1 + Math.min(1.5, elapsed / 70);
+    const lvl = LEVELS[selectedLevel] || LEVELS[0];
+    const speedScale = (1 + Math.min(1.5, elapsed / 70)) * lvl.speedMult;
     const x = 60 + Math.random() * (W - 120);
     entities.push({
       kind: "mine",
@@ -393,16 +407,17 @@
     rig.aimAngle = Math.atan2(dy, dx);
 
     // Spawners
+    const lvl = LEVELS[selectedLevel] || LEVELS[0];
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnSpecimen();
-      spawnTimer = Math.max(0.75, 1.85 - elapsed * 0.012);
+      spawnTimer = Math.max(0.65, 1.85 - elapsed * 0.012) * lvl.spawnMult;
     }
 
     mineTimer -= dt;
     if (mineTimer <= 0) {
       spawnMine();
-      mineTimer = Math.max(0.9, 2.5 - elapsed * 0.018);
+      mineTimer = Math.max(0.75, 2.5 - elapsed * 0.018) * lvl.mineMult;
     }
 
     // Harpoon logic
@@ -835,6 +850,25 @@
     muted = !muted;
     muteBtn.textContent = muted ? "🔇" : "🔊";
   });
+
+  levelCards.forEach((card) => {
+    card.addEventListener("click", () => {
+      selectedLevel = Number(card.dataset.level) || 0;
+      levelCards.forEach((c) => c.classList.toggle("active", c === card));
+      playTone(360 + selectedLevel * 80, 480 + selectedLevel * 80, 0.08, "triangle", 0.05);
+    });
+  });
+
+  if (instructionsBtn && instructionsModal) {
+    instructionsBtn.addEventListener("click", () => {
+      instructionsModal.classList.remove("hidden");
+    });
+  }
+  if (closeInstructionsBtn && instructionsModal) {
+    closeInstructionsBtn.addEventListener("click", () => {
+      instructionsModal.classList.add("hidden");
+    });
+  }
 
   initBubbles();
   updateHUD();

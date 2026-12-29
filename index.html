@@ -45,21 +45,88 @@
       </div>
     </div>
 
-    <!-- Start Overlay -->
-    <div id="startOverlay" class="overlay">
-      <div class="panel">
-        <div class="badge">DEPTH SECTOR 01</div>
-        <h1>HARPOON <span>AUTOCLAVE</span></h1>
+    <!-- Start Overlay (Sky-Whale Steampunk Title Screen) -->
+    <div id="startOverlay" class="overlay title-overlay">
+      <div class="sky-backdrop" aria-hidden="true">
+        <div class="sun-glow"></div>
+        <div class="cloud cloud-1"></div>
+        <div class="cloud cloud-2"></div>
+        <svg class="sky-whale" viewBox="0 0 420 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M22 86C52 38 140 16 248 28C320 36 370 64 402 74C386 84 374 96 368 112C350 96 322 88 292 92C258 96 226 118 178 122C112 128 52 114 22 86Z" fill="url(#whaleGrad)" stroke="#f2cf7e" stroke-opacity="0.45" stroke-width="2"/>
+          <path d="M128 116C118 134 102 142 86 142C98 130 100 120 104 110" fill="#1e2f44" stroke="#d4a44a" stroke-opacity="0.4" stroke-width="1.5"/>
+          <path d="M366 72C382 54 398 44 414 44C404 60 398 70 396 78" fill="#1e2f44" stroke="#d4a44a" stroke-opacity="0.4" stroke-width="1.5"/>
+          <circle cx="102" cy="68" r="6" fill="#3fe0d0" fill-opacity="0.85"/>
+          <circle cx="102" cy="68" r="11" stroke="#f2cf7e" stroke-opacity="0.5" stroke-width="1.5"/>
+          <path d="M150 56H226M162 72H214M252 60H300" stroke="#f2cf7e" stroke-opacity="0.3" stroke-width="2" stroke-linecap="round"/>
+          <defs>
+            <linearGradient id="whaleGrad" x1="22" y1="24" x2="402" y2="122" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#2c4a6b"/>
+              <stop offset="0.55" stop-color="#193047"/>
+              <stop offset="1" stop-color="#0f2033"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+
+      <div class="panel title-panel">
+        <div class="rivet r-tl"></div>
+        <div class="rivet r-tr"></div>
+        <div class="rivet r-bl"></div>
+        <div class="rivet r-br"></div>
+
+        <div class="badge steampunk-badge">⚙ SKY-WHALE EXPEDITION</div>
+        <h1 class="title-logo">HARPOON <span>AUTOCLAVE</span></h1>
         <p class="subtitle">
-          Launch your brass harpoon to snag drifting nautilus specimens and alembic vials.
-          Reel them into the autoclave, dodge abyssal mines, and vent superheated steam at 100% pressure.
+          Board your brass airship skiff, harpoon drifting nautilus shells and alembic vials above the cloudbank, and vent superheated steam to weather the sky-whale storm.
         </p>
-        <div class="controls-grid">
-          <div><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>Move Rig</span></div>
-          <div><kbd>Mouse</kbd> + <kbd>Click</kbd> / <kbd>Space</kbd> <span>Fire Harpoon</span></div>
-          <div><kbd>E</kbd> / <kbd>Shift</kbd> / <kbd>Right-Click</kbd> <span>Steam Pulse</span></div>
+
+        <!-- Level Selection -->
+        <div class="level-select" role="group" aria-label="Select Expedition Level">
+          <span class="section-label">SELECT EXPEDITION</span>
+          <div class="level-cards">
+            <button type="button" class="level-card active" data-level="0">
+              <span class="lvl-num">I</span>
+              <span class="lvl-name">Cloudbank Reef</span>
+              <span class="lvl-tag">Calm Winds</span>
+            </button>
+            <button type="button" class="level-card" data-level="1">
+              <span class="lvl-num">II</span>
+              <span class="lvl-name">Brass Gale</span>
+              <span class="lvl-tag">Rising Thermal</span>
+            </button>
+            <button type="button" class="level-card" data-level="2">
+              <span class="lvl-num">III</span>
+              <span class="lvl-name">Leviathan Abyss</span>
+              <span class="lvl-tag">Storm Front</span>
+            </button>
+          </div>
         </div>
-        <button id="startBtn" class="primary-btn">DIVE IN</button>
+
+        <div class="title-actions">
+          <button id="startBtn" class="primary-btn">START GAME</button>
+          <button id="instructionsBtn" type="button" class="secondary-btn">INSTRUCTIONS</button>
+        </div>
+      </div>
+
+      <!-- Instructions Modal -->
+      <div id="instructionsModal" class="instructions-modal hidden" role="dialog" aria-modal="true" aria-labelledby="instTitle">
+        <div class="panel instructions-panel">
+          <div class="rivet r-tl"></div>
+          <div class="rivet r-tr"></div>
+          <div class="rivet r-bl"></div>
+          <div class="rivet r-br"></div>
+          <div class="badge steampunk-badge">FLIGHT MANUAL</div>
+          <h2 id="instTitle">INSTRUCTIONS</h2>
+          <div class="controls-grid">
+            <div><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>Steer Brass Skiff</span></div>
+            <div><kbd>Mouse</kbd> + <kbd>Click</kbd> / <kbd>Space</kbd> <span>Fire Harpoon</span></div>
+            <div><kbd>E</kbd> / <kbd>Shift</kbd> / <kbd>Right-Click</kbd> <span>Steam Pulse (at 100%)</span></div>
+          </div>
+          <p class="subtitle compact">
+            Catch <strong>Nautilus</strong> shells, <strong>Alembic</strong> flasks, and rare <strong>Pearls</strong> to build score, combo, and autoclave pressure. Dodge falling <strong>Abyssal Mines</strong> or deflect them with your harpoon!
+          </p>
+          <button id="closeInstructionsBtn" type="button" class="primary-btn">BACK TO BRIDGE</button>
+        </div>
       </div>
     </div>
 

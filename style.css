@@ -329,3 +329,216 @@ kbd {
 .primary-btn:active {
   transform: translateY(0);
 }
+
+/* Sky-Whale Steampunk Title Screen */
+.title-overlay {
+  background:
+    radial-gradient(circle at 75% 18%, rgba(255, 196, 107, 0.28) 0%, transparent 40%),
+    linear-gradient(180deg, #1b2845 0%, #274060 46%, #4a3531 82%, #1d151b 100%);
+  overflow: hidden;
+}
+
+.sky-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.sun-glow {
+  position: absolute;
+  top: -40px;
+  right: 8%;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 150, 0.45) 0%, rgba(232, 145, 72, 0.14) 52%, transparent 72%);
+}
+
+.cloud {
+  position: absolute;
+  border-radius: 999px;
+  background: rgba(242, 207, 160, 0.12);
+  filter: blur(8px);
+  animation: driftCloud 18s ease-in-out infinite alternate;
+}
+
+.cloud-1 {
+  width: 340px;
+  height: 64px;
+  bottom: 14%;
+  left: -4%;
+}
+
+.cloud-2 {
+  width: 280px;
+  height: 52px;
+  top: 16%;
+  right: -3%;
+  animation-duration: 24s;
+  animation-direction: alternate-reverse;
+}
+
+.sky-whale {
+  position: absolute;
+  width: 380px;
+  top: 8%;
+  left: 6%;
+  opacity: 0.72;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.45));
+  animation: whaleFloat 7s ease-in-out infinite;
+}
+
+@keyframes whaleFloat {
+  0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+  50% { transform: translateY(-14px) rotate(1deg); }
+}
+
+@keyframes driftCloud {
+  from { transform: translateX(0); }
+  to { transform: translateX(48px); }
+}
+
+.title-panel,
+.instructions-panel {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(16, 26, 40, 0.9), rgba(10, 18, 28, 0.92));
+  border: 2px solid rgba(212, 164, 74, 0.6);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.65),
+    inset 0 0 0 1px rgba(242, 207, 126, 0.22);
+}
+
+.rivet {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff2c2, var(--brass-dark));
+  border: 1px solid rgba(0, 0, 0, 0.45);
+}
+.r-tl { top: 10px; left: 10px; }
+.r-tr { top: 10px; right: 10px; }
+.r-bl { bottom: 10px; left: 10px; }
+.r-br { bottom: 10px; right: 10px; }
+
+.steampunk-badge {
+  color: var(--brass-bright);
+  border-color: rgba(242, 207, 126, 0.5);
+  background: rgba(212, 164, 74, 0.14);
+}
+
+.title-logo {
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+}
+
+.level-select {
+  margin-bottom: 20px;
+}
+
+.section-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--brass-bright);
+  margin-bottom: 10px;
+}
+
+.level-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.level-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 8px;
+  border-radius: 11px;
+  border: 1px solid rgba(212, 164, 74, 0.35);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.level-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--brass-bright);
+}
+
+.level-card.active {
+  background: linear-gradient(180deg, rgba(212, 164, 74, 0.28), rgba(125, 89, 30, 0.22));
+  border-color: var(--brass-bright);
+  box-shadow: 0 0 14px rgba(242, 207, 126, 0.28);
+}
+
+.lvl-num {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--brass-bright);
+}
+
+.lvl-name {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.lvl-tag {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.title-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.secondary-btn {
+  appearance: none;
+  border: 1px solid rgba(242, 207, 126, 0.55);
+  border-radius: 12px;
+  padding: 12px 22px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--brass-bright);
+  background: rgba(212, 164, 74, 0.1);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.secondary-btn:hover {
+  transform: translateY(-2px);
+  background: rgba(212, 164, 74, 0.2);
+}
+
+.instructions-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 10, 18, 0.72);
+  backdrop-filter: blur(5px);
+  padding: 20px;
+}
+
+.subtitle.compact {
+  margin-bottom: 18px;
+  font-size: 13px;
+}
+
+.subtitle.compact strong {
+  color: var(--brass-bright);
+}
