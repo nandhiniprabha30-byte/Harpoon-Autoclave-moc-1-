@@ -18,9 +18,9 @@
   const levelCards = document.querySelectorAll(".level-card");
 
   const LEVELS = [
-    { name: "Cloudbank Reef", speedMult: 0.85, spawnMult: 1.15, mineMult: 1.25, startDepth: 120 },
-    { name: "Brass Gale", speedMult: 1.0, spawnMult: 1.0, mineMult: 1.0, startDepth: 260 },
-    { name: "Leviathan Abyss", speedMult: 1.25, spawnMult: 0.82, mineMult: 0.76, startDepth: 480 },
+    { name: "Cloudbank Reef", speedMult: 0.8, spawnMult: 1.2, mineMult: 1.55, startDepth: 120, guided: true },
+    { name: "Brass Gale", speedMult: 1.0, spawnMult: 1.0, mineMult: 1.0, startDepth: 260, guided: false },
+    { name: "Leviathan Abyss", speedMult: 1.25, spawnMult: 0.82, mineMult: 0.76, startDepth: 480, guided: false },
   ];
   let selectedLevel = 0;
 
@@ -173,6 +173,7 @@
   let pathHistory = [];
   let shadowPos = null;
   let lastFailureReason = "HULL BREACHED";
+  let level1Completed = false;
 
   function spawnSealedTray() {
     if (sealedTrays.length > 0 || carryingTray) return;
@@ -231,10 +232,11 @@
     sealedTrays = [];
     carryingTray = false;
     sterilization = { active: false, progress: 0, duration: 4.5, bonus: 300, tethered: false };
-    trayRespawnTimer = 0.8;
+    trayRespawnTimer = LEVELS[selectedLevel]?.guided ? 0.15 : 0.8;
     pathHistory = [];
     shadowPos = null;
     lastFailureReason = "HULL BREACHED";
+    level1Completed = false;
     updateHUD();
   }
 
@@ -664,6 +666,7 @@
       if (sterilization.progress >= 1) {
         score += sterilization.bonus;
         trayRespawnTimer = 2.8;
+        if (LEVELS[selectedLevel]?.guided) level1Completed = true;
         playTone(520, 980, 0.24, "sine", 0.1);
         spawnParticles(tether.anchorX, tether.anchorY - 24, "#3fe0d0", 20, 180);
         spawnText(
@@ -1511,6 +1514,30 @@
       ctx.fillText(ft.text, ft.x, ft.y);
     }
     ctx.globalAlpha = 1;
+
+    if (state === "playing" && LEVELS[selectedLevel]?.guided) {
+      let guideText = "STEP 1: Collect the Sealed Tray on the dock";
+      if (level1Completed) {
+        guideText = "GREAT JOB! Keep sterilizing or pause to switch stages.";
+      } else if (sterilization.active) {
+        guideText = "STEP 3: Hold pressure in 35-70% SAFE band (V = Vent, B = Boost)";
+      } else if (carryingTray) {
+        guideText = "STEP 2: Press T for Winch-Tether & deliver Tray to the Autoclave";
+      }
+      ctx.save();
+      ctx.fillStyle = "rgba(6, 20, 34, 0.78)";
+      ctx.strokeStyle = "rgba(242, 207, 126, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - 270, H - 36, 540, 26, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = "700 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = level1Completed ? "#3fe0d0" : "#f2cf7e";
+      ctx.fillText(guideText, W / 2, H - 19);
+      ctx.restore();
+    }
 
     if (state === "paused") {
       drawPauseOverlay();
