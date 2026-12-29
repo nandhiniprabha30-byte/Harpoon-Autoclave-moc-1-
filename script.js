@@ -89,7 +89,7 @@
   }
 
   // Game state
-  let state = "start"; // start | playing | gameover
+  let state = "start"; // start | playing | paused | gameover
   let score = 0;
   let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
   let combo = 1;
@@ -762,6 +762,37 @@
     ctx.restore();
   }
 
+  function togglePause() {
+    if (state === "playing") {
+      state = "paused";
+    } else if (state === "paused") {
+      state = "playing";
+      lastTime = performance.now();
+    }
+  }
+
+  function returnToTitle() {
+    state = "start";
+    hud.classList.add("hidden");
+    gameOverOverlay.classList.add("hidden");
+    startOverlay.classList.remove("hidden");
+    if (instructionsModal) instructionsModal.classList.add("hidden");
+  }
+
+  function drawPauseOverlay() {
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 14, 24, 0.58)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#f2cf7e";
+    ctx.font = "900 42px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("PAUSED", W / 2, H / 2 - 12);
+    ctx.fillStyle = "#9db6c9";
+    ctx.font = "600 16px Segoe UI, sans-serif";
+    ctx.fillText("Press P or Esc to Resume", W / 2, H / 2 + 24);
+    ctx.restore();
+  }
+
   function draw() {
     ctx.save();
     if (shakeTime > 0) {
@@ -805,6 +836,10 @@
     }
     ctx.globalAlpha = 1;
 
+    if (state === "paused") {
+      drawPauseOverlay();
+    }
+
     ctx.restore();
   }
 
@@ -819,12 +854,41 @@
 
   // Event listeners
   window.addEventListener("keydown", (e) => {
-    keys.add(e.code);
-    if (e.code === "Space") {
+    if (["Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.code)) {
       e.preventDefault();
-      if (state === "playing") fireHarpoon();
-    } else if (e.code === "KeyE" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
+    }
+    keys.add(e.code);
+
+    if (e.code === "KeyP") {
+      togglePause();
+      return;
+    }
+
+    if (e.code === "Escape") {
+      if (instructionsModal && !instructionsModal.classList.contains("hidden")) {
+        instructionsModal.classList.add("hidden");
+      } else if (state === "playing" || state === "paused") {
+        togglePause();
+      } else if (state === "gameover") {
+        returnToTitle();
+      }
+      return;
+    }
+
+    if (e.code === "Space" && state === "playing") {
+      fireHarpoon();
+    } else if ((e.code === "KeyE" || e.code === "ShiftLeft" || e.code === "ShiftRight") && state === "playing") {
       triggerSteamPulse();
+    } else if (e.code === "Enter" && state === "gameover") {
+      startGame();
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && state === "playing") {
+      state = "paused";
+    } else {
+      lastTime = performance.now();
     }
   });
 
