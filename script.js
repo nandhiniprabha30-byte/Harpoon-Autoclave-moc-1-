@@ -18,9 +18,9 @@
   const levelCards = document.querySelectorAll(".level-card");
 
   const LEVELS = [
-    { name: "Cloudbank Reef", speedMult: 0.8, spawnMult: 1.2, mineMult: 1.55, startDepth: 120, guided: true, trayTarget: 1 },
-    { name: "Brass Gale", speedMult: 1.0, spawnMult: 1.0, mineMult: 1.0, startDepth: 260, guided: false, trayTarget: 2 },
-    { name: "Leviathan Abyss", speedMult: 1.25, spawnMult: 0.82, mineMult: 0.76, startDepth: 480, guided: false, trayTarget: 3 },
+    { name: "Cloudbank Reef", speedMult: 0.8, spawnMult: 1.2, mineMult: 1.55, startDepth: 120, guided: true, trayTarget: 1, cycleDur: 4.5, driftMult: 1.0, shadowDelay: 3.0 },
+    { name: "Brass Gale", speedMult: 1.12, spawnMult: 0.92, mineMult: 0.88, startDepth: 260, guided: false, trayTarget: 2, cycleDur: 5.4, driftMult: 1.55, shadowDelay: 2.6 },
+    { name: "Leviathan Abyss", speedMult: 1.28, spawnMult: 0.8, mineMult: 0.74, startDepth: 480, guided: false, trayTarget: 3, cycleDur: 6.0, driftMult: 1.9, shadowDelay: 2.2 },
   ];
   let selectedLevel = 0;
 
@@ -563,11 +563,12 @@
     if (state !== "playing") return;
 
     depth += dt * 4.5;
-    // Dynamic pressure drift: gently rises while low, naturally bleeds slightly if untouched
+    // Dynamic pressure drift scaled by level difficulty
+    const driftMult = LEVELS[selectedLevel]?.driftMult || 1.0;
     if (pressure < 35) {
-      pressure = Math.min(100, pressure + 2.2 * dt);
+      pressure = Math.min(100, pressure + 2.2 * driftMult * dt);
     } else if (pressure > 70 && pressure < 100) {
-      pressure = Math.max(0, pressure - 1.2 * dt);
+      pressure = Math.max(0, pressure - 1.2 * driftMult * dt);
     }
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (rig.invuln > 0) rig.invuln = Math.max(0, rig.invuln - dt);
@@ -651,13 +652,14 @@
       rig.x = Math.max(54, Math.min(W - 54, rig.x));
     }
 
-    // Trailing shadow hazard (retraces player path with 3.0s delay)
+    // Trailing shadow hazard (retraces player path with level-tuned delay)
+    const activeDelay = LEVELS[selectedLevel]?.shadowDelay || SHADOW_DELAY;
     pathHistory.push({ t: elapsed, x: rig.x, y: rig.y });
-    const targetTime = elapsed - SHADOW_DELAY;
+    const targetTime = elapsed - activeDelay;
     while (pathHistory.length > 2 && pathHistory[1].t <= targetTime) {
       pathHistory.shift();
     }
-    if (elapsed >= SHADOW_DELAY && pathHistory.length > 0) {
+    if (elapsed >= activeDelay && pathHistory.length > 0) {
       const s = pathHistory[0];
       shadowPos = { x: s.x, y: s.y };
       if (Math.hypot(rig.x - shadowPos.x, rig.y - shadowPos.y) < 34) {
@@ -697,7 +699,7 @@
         sterilization = {
           active: true,
           progress: 0,
-          duration: 4.5,
+          duration: LEVELS[selectedLevel]?.cycleDur || 4.5,
           bonus: tether.attached ? 450 : 300,
           tethered: tether.attached,
         };
