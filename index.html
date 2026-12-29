@@ -10,6 +10,19 @@
   <div class="game-shell">
     <canvas id="gameCanvas" width="960" height="600" aria-label="Harpoon Autoclave game canvas"></canvas>
 
+    <!-- Compact On-Screen Controls Bar -->
+    <div id="controlsStrip" class="controls-strip" aria-label="Game Controls">
+      <span><kbd>A/D</kbd> Move</span>
+      <span><kbd>W/↑</kbd> Jump</span>
+      <span><kbd>T</kbd> Tether</span>
+      <span><kbd>Q/R</kbd> Reel</span>
+      <span><kbd>V</kbd> Vent</span>
+      <span><kbd>B</kbd> Boost</span>
+      <span><kbd>Click</kbd> Harpoon/Valve</span>
+      <span><kbd>E</kbd> Pulse</span>
+      <span><kbd>P</kbd> Pause</span>
+    </div>
+
     <!-- HUD -->
     <div id="hud" class="hud hidden">
       <div class="hud-group">
@@ -127,9 +140,15 @@
           <div class="badge steampunk-badge">FLIGHT MANUAL</div>
           <h2 id="instTitle">INSTRUCTIONS</h2>
           <div class="controls-grid">
-            <div><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>Steer Brass Skiff</span></div>
+            <div><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>Move Rig</span></div>
+            <div><kbd>W</kbd> / <kbd>↑</kbd> <span>Jump</span></div>
+            <div><kbd>T</kbd> <span>Attach / Release Winch-Tether</span></div>
+            <div><kbd>Q</kbd> / <kbd>R</kbd> <span>Reel In / Pay Out Tether</span></div>
+            <div><kbd>V</kbd> / <kbd>Click L-Valve</kbd> <span>Vent Pressure (-18%)</span></div>
+            <div><kbd>B</kbd> / <kbd>Click R-Valve</kbd> <span>Boost Pressure (+18%)</span></div>
             <div><kbd>Mouse</kbd> + <kbd>Click</kbd> / <kbd>Space</kbd> <span>Fire Harpoon</span></div>
-            <div><kbd>E</kbd> / <kbd>Shift</kbd> / <kbd>Right-Click</kbd> <span>Steam Pulse (at 100%)</span></div>
+            <div><kbd>E</kbd> / <kbd>Shift</kbd> / <kbd>Right-Click</kbd> <span>Steam Pulse (100%)</span></div>
+            <div><kbd>P</kbd> / <kbd>Esc</kbd> <span>Pause / Resume</span></div>
           </div>
           <p class="subtitle compact">
             Catch <strong>Nautilus</strong> shells, <strong>Alembic</strong> flasks, and rare <strong>Pearls</strong> to build score, combo, and autoclave pressure. Dodge falling <strong>Abyssal Mines</strong> or deflect them with your harpoon!
