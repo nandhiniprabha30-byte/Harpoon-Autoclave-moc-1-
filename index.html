@@ -28,9 +28,18 @@
       </div>
 
       <div class="hud-group right">
+        <div class="hud-card">
+          <span class="label">TRAY</span>
+          <span id="trayStatusVal" class="value" style="font-size:13px">DOCK</span>
+        </div>
+        <div class="hud-card">
+          <span class="label">CYCLE</span>
+          <span id="cycleProgressVal" class="value accent" style="font-size:13px">IDLE</span>
+        </div>
         <div class="hud-card pressure-card">
           <div class="pressure-header">
             <span class="label">AUTOCLAVE</span>
+            <span id="zoneIndicator" class="label">LOW</span>
             <span id="pressureText" class="label">0%</span>
           </div>
           <div class="pressure-track">

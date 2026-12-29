@@ -29,6 +29,9 @@
   const depthVal = document.getElementById("depthVal");
   const pressureText = document.getElementById("pressureText");
   const pressureFill = document.getElementById("pressureFill");
+  const zoneIndicator = document.getElementById("zoneIndicator");
+  const trayStatusVal = document.getElementById("trayStatusVal");
+  const cycleProgressVal = document.getElementById("cycleProgressVal");
   const hullPips = document.getElementById("hullPips");
 
   const finalScore = document.getElementById("finalScore");
@@ -236,6 +239,43 @@
     pressureText.textContent = `${pct}%`;
     pressureFill.style.width = `${pct}%`;
     pressureFill.classList.toggle("ready", pct >= 100);
+
+    if (zoneIndicator) {
+      if (pct >= 80) {
+        zoneIndicator.textContent = "WARN";
+        zoneIndicator.style.color = "#ff6b6b";
+      } else if (pct >= 35 && pct <= 70) {
+        zoneIndicator.textContent = "SAFE";
+        zoneIndicator.style.color = "#3fe0d0";
+      } else {
+        zoneIndicator.textContent = pct < 35 ? "LOW" : "HIGH";
+        zoneIndicator.style.color = "#f2cf7e";
+      }
+    }
+
+    if (trayStatusVal) {
+      if (sterilization.active) {
+        trayStatusVal.textContent = "CHAMBER";
+        trayStatusVal.style.color = "#3fe0d0";
+      } else if (carryingTray) {
+        trayStatusVal.textContent = "CARRYING";
+        trayStatusVal.style.color = "#f2cf7e";
+      } else if (sealedTrays.length > 0) {
+        trayStatusVal.textContent = "ON DOCK";
+        trayStatusVal.style.color = "#eef6ff";
+      } else {
+        trayStatusVal.textContent = "WAIT";
+        trayStatusVal.style.color = "#9db6c9";
+      }
+    }
+
+    if (cycleProgressVal) {
+      if (sterilization.active) {
+        cycleProgressVal.textContent = `${Math.round(sterilization.progress * 100)}%`;
+      } else {
+        cycleProgressVal.textContent = "IDLE";
+      }
+    }
 
     hullPips.innerHTML = "";
     for (let i = 0; i < maxHull; i++) {
