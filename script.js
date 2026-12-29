@@ -442,6 +442,12 @@
     if (state !== "playing") return;
 
     depth += dt * 4.5;
+    // Dynamic pressure drift: gently rises while low, naturally bleeds slightly if untouched
+    if (pressure < 35) {
+      pressure = Math.min(100, pressure + 2.2 * dt);
+    } else if (pressure > 70 && pressure < 100) {
+      pressure = Math.max(0, pressure - 1.2 * dt);
+    }
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (rig.invuln > 0) rig.invuln = Math.max(0, rig.invuln - dt);
     if (valveFeedback.left > 0) valveFeedback.left = Math.max(0, valveFeedback.left - dt);
@@ -1154,16 +1160,28 @@
     ctx.fill();
     ctx.stroke();
 
-    // Gauge arc ticks
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
-    ctx.lineWidth = 1.5;
+    // Gauge arc zones: Safe band (35-70% green/teal), Red warning zone (80-100% red)
+    const startAng = Math.PI * 0.75;
+    const sweep = Math.PI * 1.5;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
     ctx.beginPath();
-    ctx.arc(0, 0, 10, Math.PI * 0.75, Math.PI * 2.25);
+    ctx.arc(0, 0, 10, startAng, startAng + sweep);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#3fe0d0";
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, startAng + sweep * 0.35, startAng + sweep * 0.7);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#ff5b5b";
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, startAng + sweep * 0.8, startAng + sweep);
     ctx.stroke();
 
     // Rotating gauge needle tied directly to pressure (0..100%)
-    const needleAng = Math.PI * 0.75 + ratio * (Math.PI * 1.5);
-    ctx.strokeStyle = ready ? "#fff099" : "#ff5b5b";
+    const needleAng = startAng + ratio * sweep;
+    ctx.strokeStyle = ready ? "#fff099" : ratio >= 0.8 ? "#ff5b5b" : "#f2cf7e";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, 0);
