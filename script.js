@@ -1366,6 +1366,16 @@
     ctx.stroke();
 
     // Sterilization chamber glass viewport
+    if (sterilization.active) {
+      const inSafe = pressure >= 35 && pressure <= 70;
+      const gRad = ctx.createRadialGradient(0, 1, 4, 0, 1, 34);
+      gRad.addColorStop(0, inSafe ? "rgba(63, 224, 208, 0.55)" : "rgba(255, 91, 91, 0.55)");
+      gRad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = gRad;
+      ctx.beginPath();
+      ctx.arc(0, 1, 34, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = "#081b29";
     ctx.beginPath();
     ctx.roundRect(-18, -14, 36, 30, 8);
@@ -1486,6 +1496,19 @@
       ctx.lineTo(rig.x, rig.y - 12);
     }
     ctx.stroke();
+    // Winch movement pulse traveling along cable when reeling in (Q) or paying out (R)
+    const reeling = keys.has("KeyQ") || keys.has("KeyR");
+    if (reeling) {
+      const u = keys.has("KeyQ")
+        ? 1 - ((elapsed * 2.4) % 1)
+        : (elapsed * 2.4) % 1;
+      const px = tether.anchorX + (rig.x - tether.anchorX) * u;
+      const py = tether.anchorY + ((rig.y - 12) - tether.anchorY) * u;
+      ctx.fillStyle = "#fff099";
+      ctx.beginPath();
+      ctx.arc(px, py, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -1593,6 +1616,16 @@
       ctx.fillText(ft.text, ft.x, ft.y);
     }
     ctx.globalAlpha = 1;
+
+    // Red pressure warning edge vignette (80%+)
+    if (state === "playing" && pressure >= 80) {
+      const warnAlpha = (0.14 + Math.sin(elapsed * 9) * 0.08) * Math.min(1, (pressure - 78) / 22);
+      const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.34, W / 2, H / 2, W * 0.62);
+      vg.addColorStop(0, "rgba(255, 60, 60, 0)");
+      vg.addColorStop(1, `rgba(255, 60, 60, ${warnAlpha})`);
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, W, H);
+    }
 
     if (state === "playing" && LEVELS[selectedLevel]?.guided) {
       let guideText = "STEP 1: Collect the Sealed Tray on the dock";
