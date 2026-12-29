@@ -162,6 +162,19 @@
   let particles = [];
   let bubbles = [];
   let floatingTexts = [];
+  let sealedTrays = [];
+  let trayRespawnTimer = 1.2;
+  let carryingTray = false;
+
+  function spawnSealedTray() {
+    if (sealedTrays.length > 0 || carryingTray) return;
+    const dock = Math.random() < 0.5 ? platforms[0] : platforms[2];
+    sealedTrays.push({
+      x: dock.x + dock.w / 2,
+      y: dock.y - 12,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
 
   function initBubbles() {
     bubbles = [];
@@ -207,6 +220,9 @@
     entities = [];
     particles = [];
     floatingTexts = [];
+    sealedTrays = [];
+    carryingTray = false;
+    trayRespawnTimer = 0.8;
     updateHUD();
   }
 
@@ -536,6 +552,42 @@
     const dx = mouse.x - turretX;
     const dy = Math.min(-24, mouse.y - turretY);
     rig.aimAngle = Math.atan2(dy, dx);
+
+    // Sealed trays pickup & delivery to central Autoclave
+    if (sealedTrays.length === 0 && !carryingTray) {
+      trayRespawnTimer -= dt;
+      if (trayRespawnTimer <= 0) spawnSealedTray();
+    }
+    for (let i = sealedTrays.length - 1; i >= 0; i--) {
+      const tr = sealedTrays[i];
+      tr.phase += dt * 3;
+      if (Math.hypot(rig.x - tr.x, rig.y - tr.y) < 52) {
+        carryingTray = true;
+        sealedTrays.splice(i, 1);
+        playTone(420, 640, 0.14, "triangle", 0.08);
+        spawnParticles(tr.x, tr.y, "#f2cf7e", 10, 110);
+        spawnText(rig.x, rig.y - 54, "TRAY PICKED UP!", "#f2cf7e");
+      }
+    }
+    if (carryingTray) {
+      const distAuto = Math.hypot(rig.x - tether.anchorX, (rig.y - 12) - tether.anchorY);
+      if (distAuto < 82) {
+        carryingTray = false;
+        const bonus = tether.attached ? 450 : 300;
+        score += bonus;
+        pressure = Math.min(100, pressure + 20);
+        trayRespawnTimer = 3.2;
+        playTone(520, 960, 0.22, "sine", 0.1);
+        spawnParticles(tether.anchorX, tether.anchorY - 24, "#3fe0d0", 18, 170);
+        spawnText(
+          tether.anchorX,
+          tether.anchorY - 78,
+          tether.attached ? `TETHERED +${bonus}` : `STERILIZED +${bonus}`,
+          tether.attached ? "#3fe0d0" : "#f2cf7e"
+        );
+        updateHUD();
+      }
+    }
 
     // Spawners
     const lvl = LEVELS[selectedLevel] || LEVELS[0];
@@ -989,6 +1041,19 @@
     ctx.lineWidth = 2;
     ctx.stroke();
 
+    // Carried sealed tray riding on the rig
+    if (carryingTray) {
+      ctx.fillStyle = "#c9973e";
+      ctx.strokeStyle = "#3fe0d0";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-18, -42, 36, 12, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#3fe0d0";
+      ctx.fillRect(-6, -39, 12, 6);
+    }
+
     ctx.restore();
   }
 
@@ -1249,6 +1314,22 @@
       ctx.strokeStyle = `rgba(255, 240, 153, ${pulseWave.alpha})`;
       ctx.lineWidth = 8;
       ctx.stroke();
+    }
+
+    for (const tr of sealedTrays) {
+      const bob = Math.sin(tr.phase) * 3;
+      ctx.save();
+      ctx.translate(tr.x, tr.y + bob);
+      ctx.fillStyle = "#c9973e";
+      ctx.strokeStyle = "#3fe0d0";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-18, -7, 36, 14, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#3fe0d0";
+      ctx.fillRect(-6, -3, 12, 6);
+      ctx.restore();
     }
 
     for (const e of entities) drawEntity(e);
