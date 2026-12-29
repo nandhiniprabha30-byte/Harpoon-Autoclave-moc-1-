@@ -121,11 +121,31 @@
   const GRAVITY = 1280;
   const JUMP_VEL = -520;
 
-  const platforms = [
-    { x: 110, y: H - 185, w: 190, h: 18 },
-    { x: 385, y: H - 255, w: 190, h: 18 },
-    { x: 660, y: H - 185, w: 190, h: 18 },
+  const platformsByLevel = [
+    [
+      { x: 110, y: H - 185, w: 190, h: 18 },
+      { x: 385, y: H - 255, w: 190, h: 18 },
+      { x: 660, y: H - 185, w: 190, h: 18 },
+    ],
+    [
+      { x: 70, y: H - 165, w: 170, h: 18 },
+      { x: 720, y: H - 165, w: 170, h: 18 },
+      { x: 140, y: H - 300, w: 175, h: 18 },
+      { x: 645, y: H - 300, w: 175, h: 18 },
+      { x: 385, y: H - 255, w: 190, h: 18 },
+    ],
+    [
+      { x: 90, y: H - 185, w: 165, h: 18 },
+      { x: 385, y: H - 255, w: 190, h: 18 },
+      { x: 705, y: H - 185, w: 165, h: 18 },
+      { x: 230, y: H - 340, w: 150, h: 18 },
+      { x: 580, y: H - 340, w: 150, h: 18 },
+    ],
   ];
+
+  function getPlatforms() {
+    return platformsByLevel[selectedLevel] || platformsByLevel[0];
+  }
 
   const gears = [
     { x: 96, y: H - 56, r: 26, speed: 0.9, teeth: 8 },
@@ -182,7 +202,11 @@
 
   function spawnSealedTray() {
     if (sealedTrays.length > 0 || carryingTray) return;
-    const dock = Math.random() < 0.5 ? platforms[0] : platforms[2];
+    const activePlats = getPlatforms();
+    const outer = activePlats.filter((p) => Math.abs(p.x + p.w / 2 - W / 2) > 120);
+    const dock = outer.length > 0
+      ? outer[Math.floor(Math.random() * outer.length)]
+      : activePlats[0];
     sealedTrays.push({
       x: dock.x + dock.w / 2,
       y: dock.y - 12,
@@ -571,7 +595,7 @@
     // Platform one-way top collisions
     const newBottom = rig.y + 24;
     if (rig.vy >= 0) {
-      for (const p of platforms) {
+      for (const p of getPlatforms()) {
         const withinX = rig.x > p.x - 24 && rig.x < p.x + p.w + 24;
         if (withinX && prevBottom <= p.y + 8 && newBottom >= p.y) {
           rig.y = p.y - 24;
@@ -846,12 +870,26 @@
   }
 
   function drawBackground() {
-    // Twilight sky-whale steampunk sky gradient
+    // Level-specific twilight sky-whale steampunk sky gradient
     const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#10213d");
-    grad.addColorStop(0.5, "#1f3b5c");
-    grad.addColorStop(0.82, "#4a3b3c");
-    grad.addColorStop(1, "#241920");
+    if (selectedLevel === 1) {
+      // Brass Gale: sunset copper & storm-plum split-lane atmosphere
+      grad.addColorStop(0, "#1e1326");
+      grad.addColorStop(0.48, "#3d2236");
+      grad.addColorStop(0.82, "#7a3f28");
+      grad.addColorStop(1, "#2a1610");
+    } else if (selectedLevel === 2) {
+      // Leviathan Abyss: deep storm teal & midnight indigo
+      grad.addColorStop(0, "#09121e");
+      grad.addColorStop(0.55, "#112838");
+      grad.addColorStop(1, "#060c14");
+    } else {
+      // Cloudbank Reef: calm twilight sky-whale blue & warm horizon
+      grad.addColorStop(0, "#10213d");
+      grad.addColorStop(0.5, "#1f3b5c");
+      grad.addColorStop(0.82, "#4a3b3c");
+      grad.addColorStop(1, "#241920");
+    }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
@@ -946,7 +984,7 @@
     }
 
     // Floating sky-whale cloud docks (riveted brass platforms + trusses + lanterns + chains)
-    for (const p of platforms) {
+    for (const p of getPlatforms()) {
       ctx.save();
 
       // Hanging mooring chains
