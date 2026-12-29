@@ -448,11 +448,14 @@
       }
     }
 
-    // Seafloor boundary
+    // Seafloor / lower sky-deck boundary + upper clamp
     if (rig.y >= GROUND_Y) {
       rig.y = GROUND_Y;
       rig.vy = 0;
       rig.onGround = true;
+    } else if (rig.y < 54) {
+      rig.y = 54;
+      rig.vy = 0;
     }
 
     // Aim toward mouse
@@ -604,20 +607,22 @@
   }
 
   function drawBackground() {
+    // Twilight sky-whale steampunk sky gradient
     const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#0b3954");
-    grad.addColorStop(0.55, "#061f33");
-    grad.addColorStop(1, "#030e19");
+    grad.addColorStop(0, "#10213d");
+    grad.addColorStop(0.5, "#1f3b5c");
+    grad.addColorStop(0.82, "#4a3b3c");
+    grad.addColorStop(1, "#241920");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle light shafts
+    // Subtle golden sunbeam shafts
     ctx.save();
     for (let i = 0; i < 4; i++) {
       const x = 140 + i * 230 + Math.sin(elapsed * 0.4 + i) * 28;
-      const g = ctx.createLinearGradient(x, 0, x - 60, H * 0.8);
-      g.addColorStop(0, "rgba(110, 210, 240, 0.08)");
-      g.addColorStop(1, "rgba(110, 210, 240, 0)");
+      const g = ctx.createLinearGradient(x, 0, x - 60, H * 0.85);
+      g.addColorStop(0, "rgba(255, 224, 150, 0.09)");
+      g.addColorStop(1, "rgba(255, 190, 110, 0)");
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.moveTo(x - 36, 0);
@@ -625,6 +630,18 @@
       ctx.lineTo(x + 120, H * 0.85);
       ctx.lineTo(x - 110, H * 0.85);
       ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Distant drifting cloudbanks
+    ctx.save();
+    ctx.fillStyle = "rgba(242, 212, 178, 0.08)";
+    for (let i = 0; i < 6; i++) {
+      const cx = ((i * 210 + elapsed * (8 + (i % 3) * 4)) % (W + 260)) - 130;
+      const cy = H - 80 - (i % 3) * 70;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 110, 26, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -689,11 +706,53 @@
       ctx.restore();
     }
 
-    // Riveted brass platforms
+    // Floating sky-whale cloud docks (riveted brass platforms + trusses + lanterns + chains)
     for (const p of platforms) {
       ctx.save();
+
+      // Hanging mooring chains
+      ctx.strokeStyle = "rgba(212, 164, 74, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(p.x + 22, p.y + p.h);
+      ctx.lineTo(p.x + 22, p.y + p.h + 46);
+      ctx.moveTo(p.x + p.w - 22, p.y + p.h);
+      ctx.lineTo(p.x + p.w - 22, p.y + p.h + 46);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Cloud cushion beneath dock
+      ctx.fillStyle = "rgba(242, 216, 186, 0.14)";
+      ctx.beginPath();
+      ctx.ellipse(p.x + p.w / 2, p.y + p.h + 10, p.w * 0.48, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Support truss struts
+      ctx.strokeStyle = "rgba(180, 128, 52, 0.65)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p.x + 14, p.y + p.h);
+      ctx.lineTo(p.x + p.w * 0.35, p.y + p.h + 14);
+      ctx.lineTo(p.x + p.w * 0.65, p.y + p.h + 14);
+      ctx.lineTo(p.x + p.w - 14, p.y + p.h);
+      ctx.stroke();
+
+      // Glowing amber dock lanterns
+      const lanternPulse = 0.75 + Math.sin(elapsed * 3.5 + p.x) * 0.25;
+      for (const lx of [p.x + 22, p.x + p.w - 22]) {
+        const lg = ctx.createRadialGradient(lx, p.y + p.h + 48, 1, lx, p.y + p.h + 48, 16);
+        lg.addColorStop(0, `rgba(255, 224, 130, ${lanternPulse})`);
+        lg.addColorStop(1, "rgba(255, 160, 60, 0)");
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(lx, p.y + p.h + 48, 16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Main brass dock deck
       const pGrad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
-      pGrad.addColorStop(0, "#d4a44a");
+      pGrad.addColorStop(0, "#e5b963");
       pGrad.addColorStop(0.45, "#7d591e");
       pGrad.addColorStop(1, "#3d2a0d");
       ctx.fillStyle = pGrad;
