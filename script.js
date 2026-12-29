@@ -1,0 +1,842 @@
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // UI elements
+  const hud = document.getElementById("hud");
+  const startOverlay = document.getElementById("startOverlay");
+  const gameOverOverlay = document.getElementById("gameOverOverlay");
+  const startBtn = document.getElementById("startBtn");
+  const restartBtn = document.getElementById("restartBtn");
+  const muteBtn = document.getElementById("muteBtn");
+
+  const scoreVal = document.getElementById("scoreVal");
+  const comboVal = document.getElementById("comboVal");
+  const depthVal = document.getElementById("depthVal");
+  const pressureText = document.getElementById("pressureText");
+  const pressureFill = document.getElementById("pressureFill");
+  const hullPips = document.getElementById("hullPips");
+
+  const finalScore = document.getElementById("finalScore");
+  const bestScoreEl = document.getElementById("bestScore");
+  const finalDepth = document.getElementById("finalDepth");
+
+  const BEST_KEY = "harpoon_autoclave_best_v1";
+
+  // Audio synthesizer (lightweight Web Audio API)
+  let audioCtx = null;
+  let muted = false;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playTone(freq, endFreq, duration, type = "triangle", gainPeak = 0.08) {
+    if (muted || !audioCtx) return;
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), t + duration);
+    gain.gain.setValueAtTime(gainPeak, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + duration);
+  }
+
+  function playNoise(duration, gainPeak = 0.09) {
+    if (muted || !audioCtx) return;
+    const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 900;
+    const gain = audioCtx.createGain();
+    const t = audioCtx.currentTime;
+    gain.gain.setValueAtTime(gainPeak, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    src.start(t);
+  }
+
+  // Game state
+  let state = "start"; // start | playing | gameover
+  let score = 0;
+  let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
+  let combo = 1;
+  let comboTimer = 0;
+  let depth = 120;
+  let hull = 3;
+  const maxHull = 3;
+  let pressure = 0; // 0..100
+  let shakeTime = 0;
+  let shakeMag = 0;
+  let pulseWave = null; // { x, y, r, maxR, alpha }
+  let spawnTimer = 0;
+  let mineTimer = 0;
+  let lastTime = 0;
+  let elapsed = 0;
+
+  const keys = new Set();
+  const mouse = { x: W / 2, y: H / 3 };
+
+  const rig = {
+    x: W / 2,
+    y: H - 68,
+    vx: 0,
+    speed: 340,
+    aimAngle: -Math.PI / 2,
+    radius: 34,
+    invuln: 0,
+  };
+
+  const harpoon = {
+    active: false,
+    returning: false,
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    speed: 780,
+    reelSpeed: 680,
+    caught: null,
+  };
+
+  let entities = [];
+  let particles = [];
+  let bubbles = [];
+  let floatingTexts = [];
+
+  function initBubbles() {
+    bubbles = [];
+    for (let i = 0; i < 42; i++) {
+      bubbles.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: 1.5 + Math.random() * 4.5,
+        speed: 18 + Math.random() * 42,
+        wobble: Math.random() * Math.PI * 2,
+        alpha: 0.12 + Math.random() * 0.28,
+      });
+    }
+  }
+
+  function resetGame() {
+    score = 0;
+    combo = 1;
+    comboTimer = 0;
+    depth = 120;
+    hull = maxHull;
+    pressure = 0;
+    shakeTime = 0;
+    pulseWave = null;
+    spawnTimer = 0.2;
+    mineTimer = 2.0;
+    elapsed = 0;
+
+    rig.x = W / 2;
+    rig.vx = 0;
+    rig.invuln = 0;
+
+    harpoon.active = false;
+    harpoon.returning = false;
+    harpoon.caught = null;
+
+    entities = [];
+    particles = [];
+    floatingTexts = [];
+    updateHUD();
+  }
+
+  function updateHUD() {
+    scoreVal.textContent = Math.floor(score);
+    comboVal.textContent = `x${combo}`;
+    depthVal.textContent = `${Math.floor(depth)}m`;
+    const pct = Math.min(100, Math.round(pressure));
+    pressureText.textContent = `${pct}%`;
+    pressureFill.style.width = `${pct}%`;
+    pressureFill.classList.toggle("ready", pct >= 100);
+
+    hullPips.innerHTML = "";
+    for (let i = 0; i < maxHull; i++) {
+      const pip = document.createElement("span");
+      pip.className = i < hull ? "hull-pip" : "hull-pip lost";
+      hullPips.appendChild(pip);
+    }
+  }
+
+  function addShake(duration, mag) {
+    shakeTime = Math.max(shakeTime, duration);
+    shakeMag = Math.max(shakeMag, mag);
+  }
+
+  function spawnParticles(x, y, color, count = 12, speed = 140) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.9) * speed;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        r: 2 + Math.random() * 4,
+        life: 0.4 + Math.random() * 0.35,
+        maxLife: 0.75,
+        color,
+      });
+    }
+  }
+
+  function spawnText(x, y, text, color = "#f2cf7e") {
+    floatingTexts.push({ x, y, text, color, life: 0.95, vy: -48 });
+  }
+
+  function spawnSpecimen() {
+    const roll = Math.random();
+    let type = "nautilus";
+    let r = 20;
+    let points = 100;
+    let press = 14;
+    let color = "#3fe0d0";
+
+    if (roll > 0.72 && roll <= 0.92) {
+      type = "alembic";
+      r = 18;
+      points = 160;
+      press = 22;
+      color = "#f2cf7e";
+    } else if (roll > 0.92) {
+      type = "pearl";
+      r = 14;
+      points = 260;
+      press = 30;
+      color = "#ff9ff3";
+    }
+
+    const fromLeft = Math.random() < 0.5;
+    const y = 78 + Math.random() * (H * 0.56);
+    const speedScale = 1 + Math.min(1.4, elapsed / 75);
+    const vx = (fromLeft ? 1 : -1) * (65 + Math.random() * 85) * speedScale;
+
+    entities.push({
+      kind: "specimen",
+      type,
+      x: fromLeft ? -r - 10 : W + r + 10,
+      y,
+      baseY: y,
+      vx,
+      vy: 0,
+      r,
+      points,
+      pressure: press,
+      color,
+      phase: Math.random() * Math.PI * 2,
+      caught: false,
+    });
+  }
+
+  function spawnMine() {
+    const speedScale = 1 + Math.min(1.5, elapsed / 70);
+    const x = 60 + Math.random() * (W - 120);
+    entities.push({
+      kind: "mine",
+      x,
+      y: -30,
+      vx: (Math.random() - 0.5) * 32,
+      vy: (78 + Math.random() * 52) * speedScale,
+      r: 20,
+      phase: Math.random() * Math.PI * 2,
+      caught: false,
+    });
+  }
+
+  function fireHarpoon() {
+    if (state !== "playing" || harpoon.active) return;
+    ensureAudio();
+    const angle = rig.aimAngle;
+    harpoon.active = true;
+    harpoon.returning = false;
+    harpoon.caught = null;
+    harpoon.x = rig.x + Math.cos(angle) * 34;
+    harpoon.y = rig.y - 16 + Math.sin(angle) * 34;
+    harpoon.vx = Math.cos(angle) * harpoon.speed;
+    harpoon.vy = Math.sin(angle) * harpoon.speed;
+    playTone(340, 120, 0.14, "sawtooth", 0.07);
+    spawnParticles(harpoon.x, harpoon.y, "#f2cf7e", 5, 90);
+  }
+
+  function triggerSteamPulse() {
+    if (state !== "playing" || pressure < 100) return;
+    ensureAudio();
+    pressure = 0;
+    pulseWave = { x: rig.x, y: rig.y - 10, r: 24, maxR: 340, alpha: 1 };
+    addShake(0.32, 8);
+    playNoise(0.45, 0.14);
+    playTone(220, 620, 0.28, "triangle", 0.08);
+    spawnText(rig.x, rig.y - 68, "STEAM PULSE!", "#fff099");
+
+    for (let i = entities.length - 1; i >= 0; i--) {
+      const e = entities[i];
+      const d = Math.hypot(e.x - rig.x, e.y - rig.y);
+      if (d <= pulseWave.maxR) {
+        if (e.kind === "mine") {
+          spawnParticles(e.x, e.y, "#ff7b54", 16, 200);
+          spawnText(e.x, e.y, "+75", "#ffbe76");
+          score += 75;
+          entities.splice(i, 1);
+        } else if (e.kind === "specimen" && !e.caught) {
+          score += e.points * combo;
+          spawnParticles(e.x, e.y, e.color, 14, 170);
+          spawnText(e.x, e.y, `+${e.points * combo}`, e.color);
+          entities.splice(i, 1);
+        }
+      }
+    }
+    updateHUD();
+  }
+
+  function damageRig() {
+    if (rig.invuln > 0 || state !== "playing") return;
+    hull -= 1;
+    combo = 1;
+    comboTimer = 0;
+    rig.invuln = 1.4;
+    addShake(0.35, 10);
+    playTone(150, 48, 0.32, "square", 0.11);
+    playNoise(0.24, 0.1);
+    spawnParticles(rig.x, rig.y - 10, "#ff5b5b", 22, 210);
+    updateHUD();
+
+    if (hull <= 0) {
+      endGame();
+    }
+  }
+
+  function endGame() {
+    state = "gameover";
+    if (score > bestScore) {
+      bestScore = Math.floor(score);
+      localStorage.setItem(BEST_KEY, String(bestScore));
+    }
+    finalScore.textContent = Math.floor(score);
+    bestScoreEl.textContent = bestScore;
+    finalDepth.textContent = `${Math.floor(depth)}m`;
+    hud.classList.add("hidden");
+    gameOverOverlay.classList.remove("hidden");
+  }
+
+  function startGame() {
+    ensureAudio();
+    resetGame();
+    state = "playing";
+    startOverlay.classList.add("hidden");
+    gameOverOverlay.classList.add("hidden");
+    hud.classList.remove("hidden");
+  }
+
+  function update(dt) {
+    elapsed += dt;
+
+    // Background bubbles always drift
+    for (const b of bubbles) {
+      b.y -= b.speed * dt;
+      b.wobble += dt * 1.8;
+      if (b.y < -12) {
+        b.y = H + 12;
+        b.x = Math.random() * W;
+      }
+    }
+
+    if (state !== "playing") return;
+
+    depth += dt * 4.5;
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+    if (rig.invuln > 0) rig.invuln = Math.max(0, rig.invuln - dt);
+
+    if (comboTimer > 0) {
+      comboTimer -= dt;
+      if (comboTimer <= 0) {
+        combo = 1;
+      }
+    }
+
+    // Rig movement
+    let move = 0;
+    if (keys.has("ArrowLeft") || keys.has("KeyA")) move -= 1;
+    if (keys.has("ArrowRight") || keys.has("KeyD")) move += 1;
+    rig.x += move * rig.speed * dt;
+    rig.x = Math.max(54, Math.min(W - 54, rig.x));
+
+    // Aim toward mouse
+    const turretX = rig.x;
+    const turretY = rig.y - 16;
+    const dx = mouse.x - turretX;
+    const dy = Math.min(-24, mouse.y - turretY);
+    rig.aimAngle = Math.atan2(dy, dx);
+
+    // Spawners
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnSpecimen();
+      spawnTimer = Math.max(0.75, 1.85 - elapsed * 0.012);
+    }
+
+    mineTimer -= dt;
+    if (mineTimer <= 0) {
+      spawnMine();
+      mineTimer = Math.max(0.9, 2.5 - elapsed * 0.018);
+    }
+
+    // Harpoon logic
+    if (harpoon.active) {
+      if (!harpoon.returning) {
+        harpoon.x += harpoon.vx * dt;
+        harpoon.y += harpoon.vy * dt;
+
+        // Check bounds
+        if (harpoon.x < 10 || harpoon.x > W - 10 || harpoon.y < 10 || harpoon.y > H - 10) {
+          harpoon.returning = true;
+        }
+
+        // Check hit on specimens/mines
+        for (const e of entities) {
+          if (e.caught) continue;
+          const dist = Math.hypot(e.x - harpoon.x, e.y - harpoon.y);
+          if (dist < e.r + 12) {
+            if (e.kind === "specimen") {
+              e.caught = true;
+              harpoon.caught = e;
+              harpoon.returning = true;
+              playTone(520, 780, 0.09, "triangle", 0.08);
+              spawnParticles(e.x, e.y, e.color, 10, 120);
+              break;
+            } else if (e.kind === "mine") {
+              // Deflecting a mine bounces harpoon back and pops mine for small risk
+              harpoon.returning = true;
+              addShake(0.18, 5);
+              playTone(210, 90, 0.16, "sawtooth", 0.09);
+              spawnParticles(e.x, e.y, "#ff7b54", 14, 150);
+              e.remove = true;
+              break;
+            }
+          }
+        }
+      } else {
+        // Reel back to rig
+        const tx = rig.x;
+        const ty = rig.y - 16;
+        const rx = tx - harpoon.x;
+        const ry = ty - harpoon.y;
+        const dist = Math.hypot(rx, ry);
+        const step = harpoon.reelSpeed * dt;
+        if (dist <= step + 18) {
+          if (harpoon.caught) {
+            const c = harpoon.caught;
+            const gained = c.points * combo;
+            score += gained;
+            pressure = Math.min(100, pressure + c.pressure);
+            combo = Math.min(8, combo + 1);
+            comboTimer = 4.2;
+            playTone(440, 880, 0.18, "sine", 0.09);
+            spawnParticles(rig.x, rig.y - 16, c.color, 16, 155);
+            spawnText(rig.x, rig.y - 54, `+${gained}`, c.color);
+            c.remove = true;
+          }
+          harpoon.active = false;
+          harpoon.returning = false;
+          harpoon.caught = null;
+        } else {
+          harpoon.x += (rx / dist) * step;
+          harpoon.y += (ry / dist) * step;
+          if (harpoon.caught) {
+            harpoon.caught.x = harpoon.x;
+            harpoon.caught.y = harpoon.y;
+          }
+        }
+      }
+    }
+
+    // Update entities
+    for (let i = entities.length - 1; i >= 0; i--) {
+      const e = entities[i];
+      if (e.remove) {
+        entities.splice(i, 1);
+        continue;
+      }
+      if (!e.caught) {
+        e.phase += dt * 2.2;
+        if (e.kind === "specimen") {
+          e.x += e.vx * dt;
+          e.y = e.baseY + Math.sin(e.phase) * 14;
+          if (e.x < -80 || e.x > W + 80) {
+            entities.splice(i, 1);
+          }
+        } else {
+          e.x += Math.sin(e.phase) * 26 * dt + e.vx * dt;
+          e.y += e.vy * dt;
+          // Collision with rig
+          if (Math.hypot(e.x - rig.x, e.y - (rig.y - 4)) < e.r + rig.radius - 4) {
+            entities.splice(i, 1);
+            damageRig();
+          } else if (e.y > H + 40) {
+            entities.splice(i, 1);
+          }
+        }
+      }
+    }
+
+    // Pulse wave expansion
+    if (pulseWave) {
+      pulseWave.r += 760 * dt;
+      pulseWave.alpha = Math.max(0, 1 - pulseWave.r / pulseWave.maxR);
+      if (pulseWave.r >= pulseWave.maxR) pulseWave = null;
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.96;
+      p.vy *= 0.96;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Floating texts
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y += ft.vy * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    updateHUD();
+  }
+
+  function drawBackground() {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, "#0b3954");
+    grad.addColorStop(0.55, "#061f33");
+    grad.addColorStop(1, "#030e19");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle light shafts
+    ctx.save();
+    for (let i = 0; i < 4; i++) {
+      const x = 140 + i * 230 + Math.sin(elapsed * 0.4 + i) * 28;
+      const g = ctx.createLinearGradient(x, 0, x - 60, H * 0.8);
+      g.addColorStop(0, "rgba(110, 210, 240, 0.08)");
+      g.addColorStop(1, "rgba(110, 210, 240, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(x - 36, 0);
+      ctx.lineTo(x + 48, 0);
+      ctx.lineTo(x + 120, H * 0.85);
+      ctx.lineTo(x - 110, H * 0.85);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Seafloor silhouette
+    ctx.fillStyle = "#020b14";
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    ctx.lineTo(0, H - 42);
+    for (let x = 0; x <= W; x += 60) {
+      const y = H - 36 - Math.sin(x * 0.015) * 14 - Math.cos(x * 0.04) * 6;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Bubbles
+    for (const b of bubbles) {
+      const bx = b.x + Math.sin(b.wobble) * 5;
+      ctx.beginPath();
+      ctx.arc(bx, b.y, b.r, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(170, 235, 255, ${b.alpha})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  function drawEntity(e) {
+    ctx.save();
+    ctx.translate(e.x, e.y);
+
+    if (e.kind === "specimen") {
+      // Soft bioluminescent glow
+      const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, e.r * 1.9);
+      glow.addColorStop(0, `${e.color}66`);
+      glow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, e.r * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (e.type === "nautilus") {
+        ctx.fillStyle = "#184e5e";
+        ctx.strokeStyle = e.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, e.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Spiral shell lines
+        ctx.beginPath();
+        ctx.arc(2, 1, e.r * 0.56, 0, Math.PI * 1.7);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(4, 2, e.r * 0.28, 0, Math.PI * 1.5);
+        ctx.stroke();
+      } else if (e.type === "alembic") {
+        // Brass alembic flask
+        ctx.fillStyle = "#7d591e";
+        ctx.strokeStyle = e.color;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 4, e.r * 0.78, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = e.color;
+        ctx.fillRect(-5, -e.r * 0.95, 10, 12);
+        ctx.beginPath();
+        ctx.arc(0, 6, e.r * 0.45, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 240, 160, 0.85)";
+        ctx.fill();
+      } else {
+        // Glowing pearl
+        const pg = ctx.createRadialGradient(-4, -4, 2, 0, 0, e.r);
+        pg.addColorStop(0, "#ffffff");
+        pg.addColorStop(0.5, e.color);
+        pg.addColorStop(1, "#6c2bd9");
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.arc(0, 0, e.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // Abyssal mine
+      ctx.rotate(Math.sin(e.phase) * 0.16);
+      ctx.fillStyle = "#2b1920";
+      ctx.strokeStyle = "#ff5b5b";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (e.r - 4), Math.sin(a) * (e.r - 4));
+        ctx.lineTo(Math.cos(a) * (e.r + 7), Math.sin(a) * (e.r + 7));
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, e.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Blinking core
+      const blink = 0.55 + Math.sin(e.phase * 4) * 0.45;
+      ctx.fillStyle = `rgba(255, 91, 91, ${blink})`;
+      ctx.beginPath();
+      ctx.arc(0, 0, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function drawRig() {
+    ctx.save();
+    ctx.translate(rig.x, rig.y);
+
+    if (rig.invuln > 0 && Math.floor(rig.invuln * 14) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
+
+    // Harpoon turret barrel
+    ctx.save();
+    ctx.translate(0, -16);
+    ctx.rotate(rig.aimAngle);
+    ctx.fillStyle = "#c9973e";
+    ctx.strokeStyle = "#f2cf7e";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(0, -6, 36, 12);
+    ctx.strokeRect(0, -6, 36, 12);
+    ctx.restore();
+
+    // Base chassis
+    ctx.fillStyle = "#5c4117";
+    ctx.strokeStyle = "#d4a44a";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(-38, -8, 76, 32, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Autoclave dome
+    const domeGrad = ctx.createLinearGradient(-22, -30, 22, 6);
+    domeGrad.addColorStop(0, "#f2cf7e");
+    domeGrad.addColorStop(0.55, "#b37f2a");
+    domeGrad.addColorStop(1, "#5c3f12");
+    ctx.fillStyle = domeGrad;
+    ctx.beginPath();
+    ctx.arc(0, -8, 26, Math.PI, 0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing porthole
+    ctx.fillStyle = pressure >= 100 ? "#fff099" : "#3fe0d0";
+    ctx.beginPath();
+    ctx.arc(0, 6, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#f2cf7e";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawHarpoon() {
+    if (!harpoon.active) return;
+    const sx = rig.x;
+    const sy = rig.y - 16;
+
+    // Cable
+    ctx.strokeStyle = "rgba(242, 207, 126, 0.8)";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(harpoon.x, harpoon.y);
+    ctx.stroke();
+
+    // Spear tip
+    const ang = Math.atan2(harpoon.y - sy, harpoon.x - sx);
+    ctx.save();
+    ctx.translate(harpoon.x, harpoon.y);
+    ctx.rotate(ang);
+    ctx.fillStyle = "#f2cf7e";
+    ctx.beginPath();
+    ctx.moveTo(12, 0);
+    ctx.lineTo(-8, -7);
+    ctx.lineTo(-4, 0);
+    ctx.lineTo(-8, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.save();
+    if (shakeTime > 0) {
+      const dx = (Math.random() - 0.5) * shakeMag * 2;
+      const dy = (Math.random() - 0.5) * shakeMag * 2;
+      ctx.translate(dx, dy);
+    }
+
+    drawBackground();
+
+    // Steam pulse ring
+    if (pulseWave) {
+      ctx.beginPath();
+      ctx.arc(pulseWave.x, pulseWave.y, pulseWave.r, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255, 240, 153, ${pulseWave.alpha})`;
+      ctx.lineWidth = 8;
+      ctx.stroke();
+    }
+
+    for (const e of entities) drawEntity(e);
+    drawHarpoon();
+    drawRig();
+
+    // Particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating texts
+    ctx.font = "800 16px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    for (const ft of floatingTexts) {
+      ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  function loop(ts) {
+    if (!lastTime) lastTime = ts;
+    const dt = Math.min(0.05, (ts - lastTime) / 1000);
+    lastTime = ts;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // Event listeners
+  window.addEventListener("keydown", (e) => {
+    keys.add(e.code);
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (state === "playing") fireHarpoon();
+    } else if (e.code === "KeyE" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
+      triggerSteamPulse();
+    }
+  });
+
+  window.addEventListener("keyup", (e) => keys.delete(e.code));
+
+  canvas.addEventListener("mousemove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = ((e.clientX - rect.left) / rect.width) * W;
+    mouse.y = ((e.clientY - rect.top) / rect.height) * H;
+  });
+
+  canvas.addEventListener("mousedown", (e) => {
+    if (state !== "playing") return;
+    if (e.button === 0) fireHarpoon();
+    if (e.button === 2) triggerSteamPulse();
+  });
+
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  startBtn.addEventListener("click", startGame);
+  restartBtn.addEventListener("click", startGame);
+  muteBtn.addEventListener("click", () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? "🔇" : "🔊";
+  });
+
+  initBubbles();
+  updateHUD();
+  requestAnimationFrame(loop);
+})();
